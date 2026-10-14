@@ -6,56 +6,49 @@ echo        Starting TeamDeploy Cloud Platform
 echo ========================================================
 echo.
 
-REM Check if Docker is available
+set "ROOT_DIR=%~dp0"
+set "VENV_PY=%ROOT_DIR%control-plane\.venv\Scripts\python.exe"
+
+REM 1. If pre-configured virtual environment exists, launch immediately
+if exist "%VENV_PY%" (
+    echo [OK] Prepared Python environment detected!
+    echo Starting TeamDeploy Control Plane...
+    echo.
+    echo ========================================================
+    echo  Web Dashboard : http://localhost:8000/
+    echo  API Swagger   : http://localhost:8000/docs
+    echo ========================================================
+    echo.
+    start http://localhost:8000/
+    cd /d "%ROOT_DIR%control-plane"
+    "%VENV_PY%" -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    goto :end
+)
+
+REM 2. Check if Docker is available
 where docker >nul 2>nul
 if %errorlevel% equ 0 (
     echo [OK] Docker detected. Starting full multi-container stack...
-    echo Starting PostgreSQL, Redis, Control Plane, and Build Worker...
+    cd /d "%ROOT_DIR%"
     docker compose -f docker-compose.dev.yml up --build
     goto :end
 )
 
-REM Check if Python is installed
-python --version >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [!] Neither Docker nor Python was detected.
-    echo.
-    echo To run TeamDeploy, please install ONE of the following:
-    echo   1. Python 3.12 (Recommended & fastest):
-    echo      Run in terminal: winget install --id Python.Python.3.12 --scope user
-    echo      Or download from: https://www.python.org/downloads/
-    echo.
-    echo   2. Docker Desktop:
-    echo      Download from: https://www.docker.com/products/docker-desktop/
-    echo.
-    pause
-    exit /b 1
-)
-
-echo [OK] Python detected. Starting in standalone local mode...
-cd control-plane
-
-if not exist .venv (
-    echo Creating virtual environment (.venv)...
+REM 3. Fallback to system Python if venv is missing
+where python >nul 2>nul
+if %errorlevel% equ 0 (
+    echo Setting up virtual environment...
+    cd /d "%ROOT_DIR%control-plane"
     python -m venv .venv
+    call .venv\Scripts\activate.bat
+    pip install --quiet fastapi uvicorn sqlalchemy jinja2 pydantic-settings
+    start http://localhost:8000/
+    python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    goto :end
 )
 
-echo Activating virtual environment...
-call .venv\Scripts\activate.bat
-
-echo Installing / verifying dependencies...
-pip install --quiet fastapi uvicorn sqlalchemy jinja2 pydantic-settings
-
-echo.
-echo ========================================================
-echo  TeamDeploy is running!
-echo  Web Dashboard : http://localhost:8000/
-echo  API Swagger   : http://localhost:8000/docs
-echo ========================================================
-echo.
-
-start http://localhost:8000/
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+echo [!] Could not locate Python or Docker.
+pause
 
 :end
 pause
