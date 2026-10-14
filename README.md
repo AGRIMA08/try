@@ -1,18 +1,21 @@
-# TeamDeploy — Cloud Deployment Workspace
+# TeamDeploy — A Cloud for Small Software (YC RFS Edition)
 
-TeamDeploy is a collaborative cloud deployment workspace built for modern engineering teams. It allows developers to create team workspaces, connect Git repositories, trigger container builds, generate Kubernetes manifests, and manage multi-environment deployments without requiring deep DevOps infrastructure knowledge.
+> Built in direct response to Y Combinator's Request for Startups (RFS): **"A Cloud for Small Software"** (Pete Koomen).
+
+With AI coding tools, writing bespoke, custom software takes minutes. But deploying, sharing, and hosting it on legacy hyperscalers (AWS, GCP, Kubernetes) is painful and over-engineered. 
+
+**TeamDeploy is the Cloud for Small Software**: It turns raw code into instant live URLs with Google-Doc style sharing, built-in SQLite persistence, and zero DevOps overhead.
 
 ---
 
-## Features
+## What Makes It "A Cloud for Small Software"
 
-- **Interactive Web Dashboard**: Beautiful, real-time UI at `http://localhost:8000/` for workspace switching, project tracking, and one-click build/deploy actions.
-- **Multi-Tenant Workspaces & RBAC**: Workspaces (`teams`), users, and role-based memberships (`owner`, `admin`, `developer`, `collaborator`, `viewer`).
-- **Jinja2 Kubernetes Manifest Engine**: Auto-renders production-ready Kubernetes `Deployment`, `Service`, and `Ingress` YAML tailored to each environment (`staging`, `production`).
-- **GitHub Webhook Intake**: Secure HMAC-SHA256 signature verification with duplicate prevention and automatic push-triggered build execution.
-- **Webhook Simulator**: Test GitHub push integrations directly from the dashboard without configuring public webhooks.
-- **Redis Build Worker**: Asynchronous queue processor consuming from `teamdeploy:builds` with real-time database state synchronization.
-- **Zero-Setup Local Mode**: Automatically falls back to SQLite and in-memory background worker execution when running standalone.
+- 🚀 **Instant Code-to-URL (Zero-DevOps)**: Paste Python code (FastAPI/Flask) or HTML/JS, and get a live, working URL in 1 second. No Dockerfiles, no port mappings, no cloud consoles.
+- 🔗 **Google-Doc-Style Sharing**: Every deployed app gets its own instant URL (`http://localhost:8000/live/{app_slug}/`) that can be shared with teammates immediately.
+- 💾 **Built-in SQLite Persistence**: An isolated `app.db` file is automatically provisioned and injected into the app environment. Zero database setup.
+- ⚡ **Scale-to-Zero & Auto-Wake**: Stopped apps sleep and consume zero CPU. When someone clicks the link, the engine wakes the app up automatically and proxies traffic.
+- 📜 **Live Process Logs & Lifecycle**: View real-time `stdout`/`stderr` process streams directly in the browser with Start, Stop, and Restart controls.
+- 🏢 **Multi-Tenant Workspaces**: Group small software by team with role-based access control (RBAC).
 
 ---
 
@@ -21,69 +24,44 @@ TeamDeploy is a collaborative cloud deployment workspace built for modern engine
 ```
 ├── control-plane/
 │   ├── app/
-│   │   ├── config.py             # Pydantic settings & env configuration
-│   │   ├── db.py                 # SQLAlchemy 2.0 models & seed data
-│   │   ├── schemas.py            # Pydantic request/response schemas
-│   │   ├── manifests.py          # Jinja2 Kubernetes manifest rendering engine
-│   │   ├── main.py               # FastAPI endpoints, routes & webhook receiver
-│   │   ├── templates/k8s/        # Jinja2 templates (Deployment, Service, Ingress)
+│   │   ├── runner.py             # Small Software Process Supervisor
+│   │   ├── proxy.py              # Reverse proxy for /live/{slug}
+│   │   ├── db.py                 # SmallApp & Workspace models
+│   │   ├── schemas.py            # Pydantic API schemas
+│   │   ├── main.py               # REST API & live proxy router
+│   │   ├── manifests.py          # Jinja2 K8s generator (for scaling up)
 │   │   └── static/
-│   │       └── index.html        # Glassmorphic single-page web dashboard
+│   │       └── index.html        # Glassmorphic Small Software Cloud console
+│   ├── apps_storage/             # Sandboxed app directories & SQLite DBs
 │   ├── Dockerfile
 │   └── pyproject.toml
-├── build-worker/
-│   ├── worker.py                 # Redis queue consumer & build executor
-│   ├── requirements.txt
-│   └── Dockerfile
-├── docs/
-│   └── architecture.md
-├── docker-compose.dev.yml
-└── README.md
+├── run.bat                       # 1-Click launcher
+├── README.md
+└── push-to-github.bat
 ```
 
 ---
 
-## Quickstart
+## 1-Click Launch
 
-### Option 1: Docker Compose (Recommended)
+Double-click the launcher script:
+👉 **[`run.bat`](run.bat)**
 
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. Start all services (PostgreSQL, Redis, Control Plane, Build Worker):
-   ```bash
-   docker compose -f docker-compose.dev.yml up --build
-   ```
-3. Open your browser:
-   - **Dashboard**: `http://localhost:8000/`
-   - **Interactive API Docs**: `http://localhost:8000/docs`
-
-### Option 2: Standalone Local Mode (Zero external dependencies)
-
-If running without Docker:
-1. Install dependencies:
-   ```bash
-   pip install fastapi uvicorn sqlalchemy jinja2 pydantic-settings
-   ```
-2. Run the control plane:
-   ```bash
-   uvicorn control-plane.app.main:app --reload --port 8000
-   ```
-3. Open `http://localhost:8000/` — the app will automatically initialize SQLite and run simulated worker pipelines.
+Open your browser to:
+- 🌐 **Web Dashboard**: `http://localhost:8000/`
+- 📖 **Interactive API Reference**: `http://localhost:8000/docs`
 
 ---
 
-## API Summary
+## API Summary (Small Software Cloud)
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/` | Web Dashboard |
-| `GET` | `/health` | Service health status |
-| `GET` / `POST` | `/api/v1/teams` | List / Create team workspaces |
-| `GET` / `POST` | `/api/v1/projects` | List / Connect projects |
-| `POST` | `/api/v1/projects/{id}/builds` | Trigger manual container build |
-| `POST` | `/api/v1/projects/{id}/deploy` | Trigger multi-environment deployment |
-| `POST` | `/api/v1/projects/{id}/manifests` | Render Jinja2 Kubernetes YAML |
-| `POST` | `/api/v1/webhooks/github` | Verified GitHub push webhook receiver |
-| `POST` | `/api/v1/webhooks/simulate` | UI simulator for GitHub push events |
+| `GET` / `POST` | `/api/v1/apps` | List all small apps / Deploy code to live URL |
+| `GET` | `/api/v1/apps/{id}` | Get status, port, and live URL |
+| `POST` | `/api/v1/apps/{id}/start` | Wake/Start small app process |
+| `POST` | `/api/v1/apps/{id}/stop` | Sleep/Stop small app (scale-to-zero) |
+| `POST` | `/api/v1/apps/{id}/restart` | Restart small app process |
+| `GET` | `/api/v1/apps/{id}/logs` | Stream live process logs (`stdout`/`stderr`) |
+| `DELETE` | `/api/v1/apps/{id}` | Terminate process and delete app |
+| `ALL` | `/live/{slug}/` | Reverse proxy live app URL (Google-Doc style) |
