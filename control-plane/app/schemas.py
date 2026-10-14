@@ -1,0 +1,94 @@
+import enum
+import uuid
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RoleEnum(str, enum.Enum):
+    owner = "owner"
+    admin = "admin"
+    developer = "developer"
+    collaborator = "collaborator"
+    viewer = "viewer"
+
+
+class TeamCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+
+
+class TeamResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    created_at: datetime
+
+
+class ProjectCreate(BaseModel):
+    team_id: uuid.UUID
+    name: str = Field(..., min_length=1, max_length=120)
+    repository_url: str | None = Field(None, max_length=2048)
+    default_branch: str = Field("main", max_length=255)
+
+
+class ProjectResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    team_id: uuid.UUID
+    name: str
+    repository_url: str | None
+    default_branch: str
+    created_at: datetime
+
+
+class BuildCreate(BaseModel):
+    commit_sha: str = Field("HEAD", min_length=1, max_length=64)
+
+
+class BuildResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    project_id: uuid.UUID
+    commit_sha: str
+    status: str
+    image_uri: str | None
+    created_at: datetime
+
+
+class DeploymentCreate(BaseModel):
+    build_id: uuid.UUID
+    environment: str = Field("staging", max_length=32)
+
+
+class DeploymentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    project_id: uuid.UUID
+    build_id: uuid.UUID
+    environment: str
+    status: str
+    live_url: str | None
+    created_at: datetime
+
+
+class WebhookDeliveryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    delivery_id: str
+    event_type: str
+    payload: dict
+    created_at: datetime
+
+
+class ManifestPreviewRequest(BaseModel):
+    environment: str = Field("staging", description="Target environment (staging or production)")
+    replicas: int = Field(2, ge=1, le=20)
+    container_port: int = Field(8000, ge=1, le=65535)
+    host_domain: str | None = None
+    env_vars: dict[str, str] = Field(default_factory=dict)
+
+
+class ManifestPreviewResponse(BaseModel):
+    deployment_yaml: str
+    service_yaml: str
+    ingress_yaml: str
+    combined_yaml: str

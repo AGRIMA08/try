@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ project_slug }}-{{ environment }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ project_slug }}
+    app.kubernetes.io/instance: {{ environment }}
+    app.kubernetes.io/managed-by: teamdeploy
+spec:
+  replicas: {{ replicas }}
+  selector:
+    matchLabels:
+      app: {{ project_slug }}
+      environment: {{ environment }}
+  template:
+    metadata:
+      labels:
+        app: {{ project_slug }}
+        environment: {{ environment }}
+    spec:
+      containers:
+        - name: app
+          image: {{ image_uri }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: {{ container_port }}
+              protocol: TCP
+          {% if env_vars %}
+          env:
+            {% for key, val in env_vars.items() %}
+            - name: {{ key }}
+              value: "{{ val }}"
+            {% endfor %}
+          {% endif %}
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20

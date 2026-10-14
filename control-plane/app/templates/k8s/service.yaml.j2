@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ project_slug }}-{{ environment }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ project_slug }}
+    app.kubernetes.io/instance: {{ environment }}
+    app.kubernetes.io/managed-by: teamdeploy
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ project_slug }}
+    environment: {{ environment }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: {{ container_port }}
+      protocol: TCP

@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ project_slug }}-{{ environment }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ project_slug }}
+    app.kubernetes.io/instance: {{ environment }}
+    app.kubernetes.io/managed-by: teamdeploy
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  rules:
+    - host: {{ host_domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ project_slug }}-{{ environment }}
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - {{ host_domain }}
+      secretName: {{ project_slug }}-{{ environment }}-tls
