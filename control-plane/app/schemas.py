@@ -92,3 +92,45 @@ class ManifestPreviewResponse(BaseModel):
     service_yaml: str
     ingress_yaml: str
     combined_yaml: str
+
+
+class SmallAppCreate(BaseModel):
+    team_id: uuid.UUID
+    name: str = Field(..., min_length=1, max_length=120)
+    slug: str | None = Field(None, max_length=120)
+    description: str | None = Field("", max_length=500)
+    runtime: str = Field("python", description="Runtime: python or static")
+    code: str = Field(..., description="App source code or HTML")
+    env_vars: dict[str, str] = Field(default_factory=dict)
+    is_public: bool = True
+
+
+class SmallAppUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    code: str | None = None
+    env_vars: dict[str, str] | None = None
+    is_public: bool | None = None
+
+
+class SmallAppResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    team_id: uuid.UUID
+    name: str
+    slug: str
+    description: str | None
+    runtime: str
+    entrypoint: str
+    code: str
+    port: int | None
+    status: str
+    is_public: bool
+    live_url: str | None = None
+    created_at: datetime
+
+
+class AppLogsResponse(BaseModel):
+    app_id: uuid.UUID
+    logs: list[str]
+

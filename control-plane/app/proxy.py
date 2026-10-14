@@ -1,0 +1,37 @@
+import urllib.error
+import urllib.request
+from fastapi import HTTPException, Request, Response
+
+
+async def proxy_app_request(target_port: int, path: str, request: Request) -> Response:
+    query = request.url.query
+    dest_path = f"/{path}" if not path.startswith("/") else path
+    url = f"http://127.0.0.1:{target_port}{dest_path}"
+    if query:
+        url += f"?{query}"
+
+    body = await request.body()
+    headers = dict(request.headers)
+    headers.pop("host", None)
+    headers.pop("content-length", None)
+
+    req = urllib.request.Request(
+        url,
+        data=body if body else None,
+        headers=headers,
+        method=request.method
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            content = resp.read()
+            resp_headers = dict(resp.headers)
+            content_type = resp_headers.get("Content-Type", "text/plain")
+            return Response(content=content, status_code=resp.status, media_type=content_type)
+    except urllib.error.HTTPError as he:
+        content = he.read()
+        return Response(content=content, status_code=he.code, media_type=he.headers.get("Content-Type", "text/plain"))
+    except urllib.error.URLError as ue:
+        raise HTTPException(status_code=502, detail=f"Cannot reach small software on port {target_port}: {ue.reason}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}")

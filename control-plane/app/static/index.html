@@ -3,19 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TeamDeploy | Collaborative Cloud Platform</title>
+  <title>TeamDeploy | A Cloud for Small Software (YC Edition)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-    body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f3f4f6; }
-    pre, code { font-family: 'JetBrains Mono', monospace; }
-    .glass { background: rgba(17, 24, 39, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
-    .badge-queued { background-color: #374151; color: #d1d5db; }
-    .badge-building { background-color: #1e3a8a; color: #93c5fd; }
-    .badge-succeeded { background-color: #064e3b; color: #6ee7b7; }
-    .badge-failed { background-color: #7f1d1d; color: #fca5a5; }
-    .badge-deployed { background-color: #065f46; color: #34d399; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #080c14; color: #f3f4f6; }
+    pre, code, .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .glass { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .card-hover:hover { border-color: rgba(99, 102, 241, 0.4); transform: translateY(-2px); transition: all 0.2s ease; }
+    .tab-active { border-bottom: 2px solid #6366f1; color: #ffffff; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -24,449 +21,506 @@
   <header class="glass sticky top-0 z-40 px-6 py-4 border-b border-gray-800">
     <div class="max-w-7xl mx-auto flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
           <i class="fa-solid fa-cloud-bolt text-white text-lg"></i>
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">TeamDeploy</h1>
-          <p class="text-xs text-gray-400">Cloud Deployment Workspace</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight text-white">TeamDeploy</h1>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 uppercase tracking-wide">
+              YC RFS Edition
+            </span>
+          </div>
+          <p class="text-xs text-gray-400">A Cloud for Small Software • Instant Code-to-URL</p>
         </div>
       </div>
 
       <div class="flex items-center gap-4">
-        <div class="flex items-center gap-2 bg-gray-900/80 px-3 py-1.5 rounded-lg border border-gray-800 text-sm">
+        <div class="flex items-center gap-2 bg-gray-900/90 px-3 py-1.5 rounded-lg border border-gray-800 text-sm">
           <i class="fa-solid fa-users text-indigo-400"></i>
           <span class="text-xs text-gray-400">Workspace:</span>
           <select id="teamSelector" onchange="switchTeam()" class="bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer">
             <option value="">Loading workspaces...</option>
           </select>
         </div>
-        <button onclick="openModal('newTeamModal')" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700 transition">
-          <i class="fa-solid fa-plus mr-1"></i> New Workspace
+        <button onclick="openModal('newAppModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt"></i> Deploy Small Software
         </button>
-        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-950 text-emerald-400 border border-emerald-800/60">
-          <span class="w-2 h-2 mr-1.5 bg-emerald-400 rounded-full animate-pulse"></span> Control Plane Online
-        </span>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-8">
     
-    <!-- Left Column: Projects & Manifests -->
-    <div class="lg:col-span-2 space-y-6">
-      
-      <!-- Stats Overview -->
-      <div class="grid grid-cols-3 gap-4">
-        <div class="glass p-4 rounded-xl border border-gray-800/80">
-          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Active Projects</div>
-          <div id="statProjects" class="text-2xl font-bold mt-1 text-white">0</div>
-        </div>
-        <div class="glass p-4 rounded-xl border border-gray-800/80">
-          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Total Builds</div>
-          <div id="statBuilds" class="text-2xl font-bold mt-1 text-indigo-400">0</div>
-        </div>
-        <div class="glass p-4 rounded-xl border border-gray-800/80">
-          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Live Deployments</div>
-          <div id="statDeployments" class="text-2xl font-bold mt-1 text-emerald-400">0</div>
-        </div>
+    <!-- Hero / Value Prop Banner -->
+    <div class="glass rounded-2xl p-6 border border-gray-800 bg-gradient-to-r from-indigo-950/40 via-gray-900/60 to-purple-950/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>Google-Doc Style Sharing for Bespoke Software</span>
+          <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30 font-mono">Zero-DevOps</span>
+        </h2>
+        <p class="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed">
+          AI agents make writing small software instant. TeamDeploy makes running, hosting, and sharing it instant. Every app gets auto-provisioned SQLite persistence, automatic scale-to-zero wake-up, and an immediate live URL.
+        </p>
       </div>
-
-      <!-- Projects Section -->
-      <div class="glass rounded-2xl p-6 border border-gray-800">
-        <div class="flex items-center justify-between mb-5">
-          <div>
-            <h2 class="text-lg font-semibold text-white">Connected Projects</h2>
-            <p class="text-xs text-gray-400">Repositories managed within this workspace</p>
-          </div>
-          <button onclick="openModal('newProjectModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-md transition flex items-center gap-1.5">
-            <i class="fa-solid fa-plus"></i> Connect Project
-          </button>
-        </div>
-
-        <div id="projectsList" class="space-y-4">
-          <div class="text-center py-10 text-gray-500 text-sm">
-            <i class="fa-solid fa-folder-open text-3xl mb-2 block"></i>
-            No projects in this workspace yet. Connect your first project above.
-          </div>
-        </div>
+      <div class="flex items-center gap-3">
+        <button onclick="quickDeployTemplate('feedback')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> + Feedback API
+        </button>
+        <button onclick="quickDeployTemplate('dashboard')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-chart-line text-cyan-400"></i> + Live Metrics
+        </button>
       </div>
-
-      <!-- Quick Actions / Webhook Simulator -->
-      <div class="glass rounded-2xl p-6 border border-gray-800">
-        <div class="flex items-center justify-between mb-4">
-          <div>
-            <h3 class="text-base font-semibold text-white flex items-center gap-2">
-              <i class="fa-brands fa-github text-lg text-white"></i> GitHub Webhook Simulator
-            </h3>
-            <p class="text-xs text-gray-400">Simulate an automated Git push event directly to the webhook intake</p>
-          </div>
-        </div>
-        <div class="bg-gray-900/60 p-4 rounded-xl border border-gray-800 flex flex-wrap items-center gap-3">
-          <select id="simProjectSelect" class="bg-gray-800 text-xs text-white rounded-lg px-3 py-2 border border-gray-700 flex-1 min-w-[200px]">
-            <option value="">Select target project...</option>
-          </select>
-          <input id="simCommitSha" type="text" placeholder="Commit SHA (e.g. 7f9a12b)" class="bg-gray-800 text-xs text-white rounded-lg px-3 py-2 border border-gray-700 w-36 font-mono">
-          <button onclick="triggerSimulatedWebhook()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
-            <i class="fa-solid fa-bolt"></i> Send Push Webhook
-          </button>
-        </div>
-      </div>
-
     </div>
 
-    <!-- Right Column: Live Deployments & Activity -->
-    <div class="space-y-6">
-
-      <!-- Deployments Card -->
-      <div class="glass rounded-2xl p-6 border border-gray-800">
-        <h3 class="text-base font-semibold text-white mb-1 flex items-center gap-2">
-          <i class="fa-solid fa-rocket text-emerald-400"></i> Deployments
-        </h3>
-        <p class="text-xs text-gray-400 mb-4">Active cloud runtime environments</p>
-        <div id="deploymentsList" class="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-          <div class="text-center py-8 text-gray-500 text-xs">No deployments yet</div>
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="glass p-4 rounded-xl border border-gray-800">
+        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Active Small Softwares</div>
+        <div id="statTotalApps" class="text-2xl font-bold mt-1 text-white">0</div>
+      </div>
+      <div class="glass p-4 rounded-xl border border-gray-800">
+        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Running Processes</div>
+        <div id="statRunningApps" class="text-2xl font-bold mt-1 text-emerald-400">0</div>
+      </div>
+      <div class="glass p-4 rounded-xl border border-gray-800">
+        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Auto-SQLite Databases</div>
+        <div id="statDatabases" class="text-2xl font-bold mt-1 text-indigo-400">0</div>
+      </div>
+      <div class="glass p-4 rounded-xl border border-gray-800">
+        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Cloud Engine Status</div>
+        <div class="text-sm font-semibold mt-2 text-emerald-400 flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Scale-to-Zero Active
         </div>
       </div>
-
-      <!-- Builds Card -->
-      <div class="glass rounded-2xl p-6 border border-gray-800">
-        <h3 class="text-base font-semibold text-white mb-1 flex items-center gap-2">
-          <i class="fa-solid fa-cubes-stacked text-indigo-400"></i> Build Queue & History
-        </h3>
-        <p class="text-xs text-gray-400 mb-4">Worker pipeline executions</p>
-        <div id="buildsList" class="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-          <div class="text-center py-8 text-gray-500 text-xs">No builds recorded</div>
-        </div>
-      </div>
-
     </div>
+
+    <!-- Small Softwares Grid -->
+    <div>
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-indigo-400"></i> Deployed Small Software
+          </h3>
+          <p class="text-xs text-gray-400">Active tools, APIs, and mini-apps in this workspace</p>
+        </div>
+        <span class="text-xs text-gray-500 font-mono" id="lastUpdatedText">Auto-refreshing live</span>
+      </div>
+
+      <div id="appsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="col-span-full text-center py-12 text-gray-500 text-sm glass rounded-2xl">
+          <i class="fa-solid fa-cube text-4xl mb-3 block text-gray-600"></i>
+          No small software deployed yet. Click "Deploy Small Software" to launch your first app.
+        </div>
+      </div>
+    </div>
+
   </main>
 
-  <!-- Modal: New Team -->
-  <div id="newTeamModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-    <div class="glass max-w-md w-full rounded-2xl p-6 border border-gray-700 shadow-2xl">
-      <h3 class="text-lg font-bold text-white mb-2">Create New Workspace</h3>
-      <p class="text-xs text-gray-400 mb-4">Workspaces group team members and applications.</p>
-      <input id="newTeamName" type="text" placeholder="e.g. Acme Core Team" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-indigo-500">
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal('newTeamModal')" class="px-4 py-2 text-xs font-semibold text-gray-400 hover:text-white">Cancel</button>
-        <button onclick="createTeam()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Create Workspace</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: New Project -->
-  <div id="newProjectModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-    <div class="glass max-w-md w-full rounded-2xl p-6 border border-gray-700 shadow-2xl">
-      <h3 class="text-lg font-bold text-white mb-2">Connect Project</h3>
-      <p class="text-xs text-gray-400 mb-4">Link a Git repository to automate deployments.</p>
-      <div class="space-y-3 mb-4">
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Project Name</label>
-          <input id="newProjName" type="text" placeholder="e.g. billing-service" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-        </div>
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Repository URL</label>
-          <input id="newProjRepo" type="text" placeholder="https://github.com/organization/repo" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-        </div>
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Default Branch</label>
-          <input id="newProjBranch" type="text" value="main" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-        </div>
-      </div>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal('newProjectModal')" class="px-4 py-2 text-xs font-semibold text-gray-400 hover:text-white">Cancel</button>
-        <button onclick="createProject()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Connect Project</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Manifest Viewer -->
-  <div id="manifestModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-    <div class="glass max-w-3xl w-full rounded-2xl p-6 border border-gray-700 shadow-2xl max-h-[85vh] flex flex-col">
+  <!-- Modal: Deploy Small Software -->
+  <div id="newAppModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-2xl w-full rounded-2xl p-6 border border-gray-700 shadow-2xl flex flex-col max-h-[90vh]">
       <div class="flex items-center justify-between pb-3 border-b border-gray-800">
         <div>
-          <h3 id="manifestProjectTitle" class="text-lg font-bold text-white">Kubernetes Manifests</h3>
-          <p class="text-xs text-gray-400">Jinja2 rendered Deployment, Service, and Ingress</p>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-indigo-400"></i> Deploy Small Software
+          </h3>
+          <p class="text-xs text-gray-400">Instant code-to-URL with auto-provisioned SQLite</p>
         </div>
-        <div class="flex items-center gap-2">
-          <select id="manifestEnvSelect" onchange="reloadManifest()" class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white">
-            <option value="staging">Environment: Staging</option>
-            <option value="production">Environment: Production</option>
-          </select>
-          <button onclick="copyManifest()" class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs px-3 py-1.5 rounded-lg border border-gray-700 transition">
-            <i class="fa-regular fa-copy mr-1"></i> Copy YAML
-          </button>
-          <button onclick="closeModal('manifestModal')" class="text-gray-400 hover:text-white px-2 py-1">✕</button>
+        <button onclick="closeModal('newAppModal')" class="text-gray-400 hover:text-white px-2 py-1">✕</button>
+      </div>
+
+      <div class="mt-4 space-y-4 flex-1 overflow-y-auto pr-1">
+        <!-- Template Quick Select -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Choose Starter Template or Custom Code</label>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <button type="button" onclick="loadTemplate('feedback')" class="p-2.5 rounded-lg border border-gray-700 bg-gray-900/60 hover:border-indigo-500 text-left">
+              <div class="font-bold text-white">FastAPI + SQLite</div>
+              <div class="text-[10px] text-gray-400">Feedback CRUD API</div>
+            </button>
+            <button type="button" onclick="loadTemplate('notes')" class="p-2.5 rounded-lg border border-gray-700 bg-gray-900/60 hover:border-indigo-500 text-left">
+              <div class="font-bold text-white">Markdown Notes</div>
+              <div class="text-[10px] text-gray-400">Team Wiki & Scratchpad</div>
+            </button>
+            <button type="button" onclick="loadTemplate('dashboard')" class="p-2.5 rounded-lg border border-gray-700 bg-gray-900/60 hover:border-indigo-500 text-left">
+              <div class="font-bold text-white">Live Metrics Web</div>
+              <div class="text-[10px] text-gray-400">HTML5 + JS Dashboard</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">App Name</label>
+            <input id="appNameInput" type="text" placeholder="e.g. Lead Collector API" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">URL Slug</label>
+            <input id="appSlugInput" type="text" placeholder="e.g. leads-api" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Runtime</label>
+            <select id="appRuntimeSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white">
+              <option value="python">Python 3.12 (FastAPI / Script)</option>
+              <option value="static">Static Web (HTML / CSS / JS)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Description</label>
+            <input id="appDescInput" type="text" placeholder="What does this small tool do?" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-gray-300">Source Code (main.py / index.html)</label>
+            <span class="text-[10px] text-emerald-400 font-mono">✓ app.db (SQLite) automatically injected</span>
+          </div>
+          <textarea id="appCodeInput" rows="11" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-cyan-300 font-mono focus:outline-none focus:border-indigo-500" spellcheck="false"></textarea>
         </div>
       </div>
-      <div class="flex-1 overflow-y-auto mt-4 p-4 bg-gray-950 rounded-xl border border-gray-800">
-        <pre id="manifestCode" class="text-xs text-cyan-300 whitespace-pre font-mono">Loading manifests...</pre>
+
+      <div class="flex justify-end gap-2 pt-4 border-t border-gray-800">
+        <button onclick="closeModal('newAppModal')" class="px-4 py-2 text-xs font-semibold text-gray-400 hover:text-white">Cancel</button>
+        <button onclick="deployNewApp()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-play text-xs"></i> Deploy Instantly
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- JavaScript API Client -->
+  <!-- Modal: Live Log Console -->
+  <div id="logsModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-3xl w-full rounded-2xl p-6 border border-gray-700 shadow-2xl flex flex-col max-h-[85vh]">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div>
+          <h3 id="logsAppTitle" class="text-base font-bold text-white font-mono">App Logs</h3>
+          <p class="text-xs text-gray-400">Live stdout / stderr process stream</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="refreshActiveLogs()" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700 transition">
+            <i class="fa-solid fa-rotate-right mr-1"></i> Refresh
+          </button>
+          <button onclick="closeModal('logsModal')" class="text-gray-400 hover:text-white px-2 py-1">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-y-auto mt-4 p-4 bg-gray-950 rounded-xl border border-gray-800 font-mono text-xs">
+        <pre id="logsContent" class="text-emerald-400 whitespace-pre-wrap">Loading logs...</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Client -->
   <script>
     let currentTeamId = null;
-    let currentManifestProjectId = null;
+    let activeLogAppId = null;
+
+    const TEMPLATES = {
+      feedback: {
+        name: "Customer Feedback API",
+        slug: "feedback-api",
+        runtime: "python",
+        desc: "Lightweight CRUD API storing customer feedback in built-in SQLite",
+        code: `from fastapi import FastAPI
+import sqlite3
+
+app = FastAPI(title="Feedback API")
+conn = sqlite3.connect("app.db", check_same_thread=False)
+conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, comment TEXT)")
+conn.commit()
+
+@app.get("/")
+def home():
+    return {"message": "Feedback Micro-API is live!", "cloud": "TeamDeploy (YC Edition)"}
+
+@app.get("/items")
+def get_items():
+    cur = conn.cursor()
+    cur.execute("SELECT id, user, comment FROM feedback")
+    return [{"id": r[0], "user": r[1], "comment": r[2]} for r in cur.fetchall()]
+
+@app.post("/items")
+def add_item(user: str, comment: str):
+    cur = conn.cursor()
+    cur.execute("INSERT INTO feedback (user, comment) VALUES (?, ?)", (user, comment))
+    conn.commit()
+    return {"status": "saved", "user": user, "comment": comment}
+`
+      },
+      notes: {
+        name: "Team Quick Notes",
+        slug: "quick-notes",
+        runtime: "python",
+        desc: "Instant team scratchpad with SQLite storage",
+        code: `from fastapi import FastAPI
+import sqlite3
+
+app = FastAPI(title="Team Quick Notes")
+conn = sqlite3.connect("app.db", check_same_thread=False)
+conn.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT)")
+conn.commit()
+
+@app.get("/")
+def get_notes():
+    cur = conn.cursor()
+    cur.execute("SELECT id, title, content FROM notes")
+    return [{"id": r[0], "title": r[1], "content": r[2]} for r in cur.fetchall()]
+
+@app.post("/")
+def save_note(title: str, content: str):
+    cur = conn.cursor()
+    cur.execute("INSERT INTO notes (title, content) VALUES (?, ?)", (title, content))
+    conn.commit()
+    return {"success": True, "title": title}
+`
+      },
+      dashboard: {
+        name: "Live Metrics View",
+        slug: "metrics-view",
+        runtime: "static",
+        desc: "Static HTML5 web dashboard for live status",
+        code: `<!DOCTYPE html>
+<html>
+<head>
+  <title>Metrics View</title>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    .card { background: #1e293b; padding: 2rem; border-radius: 12px; border: 1px solid #334155; text-align: center; }
+    h1 { margin-top: 0; color: #38bdf8; }
+    .metric { font-size: 3rem; font-weight: bold; color: #4ade80; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Active Small Software</h1>
+    <div class="metric" id="counter">99.98%</div>
+    <p>Operating inside TeamDeploy Micro-Cloud</p>
+  </div>
+</body>
+</html>`
+      }
+    };
 
     async function fetchApi(url, options = {}) {
-      try {
-        const res = await fetch(url, {
-          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-          ...options
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: res.statusText }));
-          throw new Error(err.detail || 'Request failed');
-        }
-        return await res.json();
-      } catch (err) {
-        console.error('API Error:', err);
-        throw err;
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || 'Request failed');
       }
+      return await res.json();
     }
 
-    async function loadTeams() {
+    async function loadWorkspaces() {
       const teams = await fetchApi('/api/v1/teams');
       const select = document.getElementById('teamSelector');
       select.innerHTML = '';
-      if (teams.length === 0) {
-        select.innerHTML = '<option value="">No workspaces</option>';
-        return;
-      }
       teams.forEach(t => {
         const opt = document.createElement('option');
         opt.value = t.id;
         opt.textContent = t.name;
         select.appendChild(opt);
       });
-      if (!currentTeamId && teams.length > 0) {
+      if (teams.length > 0) {
         currentTeamId = teams[0].id;
+        select.value = currentTeamId;
       }
-      select.value = currentTeamId;
-      await loadWorkspaceData();
+      await loadApps();
     }
 
     function switchTeam() {
       currentTeamId = document.getElementById('teamSelector').value;
-      loadWorkspaceData();
+      loadApps();
     }
 
-    async function loadWorkspaceData() {
+    async function loadApps() {
       if (!currentTeamId) return;
-      const [projects, builds, deployments] = await Promise.all([
-        fetchApi(`/api/v1/projects?team_id=${currentTeamId}`).catch(() => []),
-        fetchApi(`/api/v1/builds?team_id=${currentTeamId}`).catch(() => []),
-        fetchApi(`/api/v1/deployments?team_id=${currentTeamId}`).catch(() => [])
-      ]);
-
-      renderProjects(projects);
-      renderBuilds(builds);
-      renderDeployments(deployments);
-
-      document.getElementById('statProjects').textContent = projects.length;
-      document.getElementById('statBuilds').textContent = builds.length;
-      document.getElementById('statDeployments').textContent = deployments.filter(d => d.status === 'deployed').length;
-
-      // Populate simulator target
-      const simSelect = document.getElementById('simProjectSelect');
-      simSelect.innerHTML = '<option value="">Select target project...</option>';
-      projects.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = `${p.name} (${p.repository_url || 'no-repo'})`;
-        simSelect.appendChild(opt);
-      });
+      try {
+        const apps = await fetchApi(`/api/v1/apps?team_id=${currentTeamId}`);
+        renderApps(apps);
+        document.getElementById('statTotalApps').textContent = apps.length;
+        document.getElementById('statRunningApps').textContent = apps.filter(a => a.status === 'running').length;
+        document.getElementById('statDatabases').textContent = apps.filter(a => a.runtime === 'python').length;
+      } catch (err) {
+        console.error('Error fetching apps:', err);
+      }
     }
 
-    function renderProjects(projects) {
-      const container = document.getElementById('projectsList');
-      if (projects.length === 0) {
+    function renderApps(apps) {
+      const container = document.getElementById('appsList');
+      if (apps.length === 0) {
         container.innerHTML = `
-          <div class="text-center py-10 text-gray-500 text-sm">
-            <i class="fa-solid fa-folder-open text-3xl mb-2 block"></i>
-            No projects in this workspace yet. Connect your first project above.
+          <div class="col-span-full text-center py-12 text-gray-500 text-sm glass rounded-2xl">
+            <i class="fa-solid fa-cube text-4xl mb-3 block text-gray-600"></i>
+            No small software deployed yet. Click "Deploy Small Software" to launch your first app.
           </div>`;
         return;
       }
 
-      container.innerHTML = projects.map(p => `
-        <div class="bg-gray-900/80 p-5 rounded-xl border border-gray-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-gray-700 transition">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-white text-base">${p.name}</span>
-              <span class="text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded border border-gray-700">${p.default_branch}</span>
+      container.innerHTML = apps.map(app => {
+        const isRunning = app.status === 'running';
+        const fullLiveUrl = `${window.location.origin}${app.live_url}`;
+        return `
+          <div class="glass rounded-2xl p-5 border border-gray-800 flex flex-col justify-between card-hover">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full ${isRunning ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500'}"></span>
+                  <h4 class="font-bold text-white text-base">${app.name}</h4>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded uppercase font-bold ${isRunning ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-gray-800 text-gray-400'}">
+                  ${app.status}
+                </span>
+              </div>
+              
+              <p class="text-xs text-gray-400 line-clamp-2 mb-3">${app.description || 'Custom purpose-built small software.'}</p>
+
+              <!-- Google-Doc Style Live URL -->
+              <div class="bg-gray-950/80 p-2.5 rounded-lg border border-gray-800/80 mb-4 flex items-center justify-between text-xs font-mono">
+                <a href="${app.live_url}" target="_blank" class="text-indigo-400 hover:text-indigo-300 truncate mr-2 flex items-center gap-1.5">
+                  <i class="fa-solid fa-link text-[10px]"></i>
+                  <span class="truncate">${app.slug}</span>
+                </a>
+                <button onclick="copyToClipboard('${fullLiveUrl}')" title="Copy shareable link" class="text-gray-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-gray-800 transition">
+                  <i class="fa-regular fa-copy text-xs"></i>
+                </button>
+              </div>
             </div>
-            <div class="text-xs text-gray-400 mt-1 flex items-center gap-2">
-              <i class="fa-brands fa-github text-gray-500"></i>
-              <span class="truncate max-w-xs">${p.repository_url || 'Local workspace only'}</span>
+
+            <!-- Action Controls -->
+            <div class="pt-3 border-t border-gray-800/80 flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                ${isRunning 
+                  ? `<button onclick="stopApp('${app.id}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-400 px-2.5 py-1.5 rounded-lg border border-gray-700 transition" title="Stop Process"><i class="fa-solid fa-stop"></i></button>`
+                  : `<button onclick="startApp('${app.id}')" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-lg transition" title="Wake / Start Process"><i class="fa-solid fa-play"></i></button>`
+                }
+                <button onclick="openLogs('${app.id}', '${app.name}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1.5 rounded-lg border border-gray-700 transition" title="View Process Logs">
+                  <i class="fa-solid fa-terminal"></i>
+                </button>
+                <button onclick="deleteApp('${app.id}')" class="text-xs bg-gray-800 hover:bg-red-950/80 text-gray-400 hover:text-red-400 px-2.5 py-1.5 rounded-lg border border-gray-700 transition" title="Delete App">
+                  <i class="fa-regular fa-trash-can"></i>
+                </button>
+              </div>
+
+              <a href="${app.live_url}" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                <span>Open Live</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+              </a>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="triggerBuild('${p.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1">
-              <i class="fa-solid fa-play text-xs"></i> Build
-            </button>
-            <button onclick="triggerDeploy('${p.id}', 'staging')" class="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold px-3 py-1.5 rounded-lg border border-gray-700 transition">
-              Deploy Staging
-            </button>
-            <button onclick="viewManifest('${p.id}', '${p.name}')" class="bg-gray-800 hover:bg-gray-700 text-cyan-400 text-xs font-semibold px-3 py-1.5 rounded-lg border border-gray-700 transition flex items-center gap-1">
-              <i class="fa-solid fa-file-code"></i> K8s YAML
-            </button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
-    function renderBuilds(builds) {
-      const container = document.getElementById('buildsList');
-      if (builds.length === 0) {
-        container.innerHTML = `<div class="text-center py-6 text-gray-500 text-xs">No builds executed yet</div>`;
+    function loadTemplate(key) {
+      const t = TEMPLATES[key];
+      if (!t) return;
+      document.getElementById('appNameInput').value = t.name;
+      document.getElementById('appSlugInput').value = t.slug;
+      document.getElementById('appRuntimeSelect').value = t.runtime;
+      document.getElementById('appDescInput').value = t.desc;
+      document.getElementById('appCodeInput').value = t.code;
+    }
+
+    function quickDeployTemplate(key) {
+      loadTemplate(key);
+      openModal('newAppModal');
+    }
+
+    async function deployNewApp() {
+      const name = document.getElementById('appNameInput').value.trim();
+      const slug = document.getElementById('appSlugInput').value.trim() || null;
+      const runtime = document.getElementById('appRuntimeSelect').value;
+      const description = document.getElementById('appDescInput').value.trim();
+      const code = document.getElementById('appCodeInput').value;
+
+      if (!name || !code) {
+        alert('Please provide an app name and code.');
         return;
       }
-      container.innerHTML = builds.slice(0, 10).map(b => `
-        <div class="p-3 bg-gray-900/60 rounded-xl border border-gray-800/60 text-xs flex items-center justify-between">
-          <div>
-            <div class="font-mono text-gray-300 font-semibold flex items-center gap-2">
-              <span>#${b.commit_sha.substring(0, 7)}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold badge-${b.status}">${b.status}</span>
-            </div>
-            <div class="text-[11px] text-gray-500 mt-0.5">${new Date(b.created_at).toLocaleTimeString()}</div>
-          </div>
-          ${b.image_uri ? `<div class="text-[10px] font-mono text-gray-400 bg-gray-950 px-2 py-1 rounded truncate max-w-[130px]">${b.image_uri}</div>` : ''}
-        </div>
-      `).join('');
-    }
 
-    function renderDeployments(deployments) {
-      const container = document.getElementById('deploymentsList');
-      if (deployments.length === 0) {
-        container.innerHTML = `<div class="text-center py-6 text-gray-500 text-xs">No active deployments</div>`;
-        return;
+      try {
+        await fetchApi('/api/v1/apps', {
+          method: 'POST',
+          body: JSON.stringify({
+            team_id: currentTeamId,
+            name,
+            slug,
+            runtime,
+            description,
+            code,
+            is_public: true
+          })
+        });
+        closeModal('newAppModal');
+        await loadApps();
+      } catch (err) {
+        alert('Deploy error: ' + err.message);
       }
-      container.innerHTML = deployments.slice(0, 10).map(d => `
-        <div class="p-3 bg-gray-900/60 rounded-xl border border-gray-800/60 text-xs flex items-center justify-between">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-white capitalize">${d.environment}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold badge-${d.status}">${d.status}</span>
-            </div>
-            ${d.live_url ? `<a href="${d.live_url}" target="_blank" class="text-[11px] text-indigo-400 hover:underline mt-0.5 block truncate max-w-[180px]"><i class="fa-solid fa-arrow-up-right-from-square text-[9px] mr-1"></i>${d.live_url}</a>` : ''}
-          </div>
-          <div class="text-[10px] text-gray-500">${new Date(d.created_at).toLocaleTimeString()}</div>
-        </div>
-      `).join('');
     }
 
-    async function createTeam() {
-      const name = document.getElementById('newTeamName').value.trim();
-      if (!name) return;
+    async function startApp(appId) {
       try {
-        const team = await fetchApi('/api/v1/teams', {
-          method: 'POST',
-          body: JSON.stringify({ name })
-        });
-        currentTeamId = team.id;
-        closeModal('newTeamModal');
-        document.getElementById('newTeamName').value = '';
-        await loadTeams();
+        await fetchApi(`/api/v1/apps/${appId}/start`, { method: 'POST' });
+        await loadApps();
       } catch (e) { alert(e.message); }
     }
 
-    async function createProject() {
-      const name = document.getElementById('newProjName').value.trim();
-      const repository_url = document.getElementById('newProjRepo').value.trim() || null;
-      const default_branch = document.getElementById('newProjBranch').value.trim() || 'main';
-      if (!name || !currentTeamId) return;
-
+    async function stopApp(appId) {
       try {
-        await fetchApi('/api/v1/projects', {
-          method: 'POST',
-          body: JSON.stringify({ team_id: currentTeamId, name, repository_url, default_branch })
-        });
-        closeModal('newProjectModal');
-        document.getElementById('newProjName').value = '';
-        document.getElementById('newProjRepo').value = '';
-        await loadWorkspaceData();
+        await fetchApi(`/api/v1/apps/${appId}/stop`, { method: 'POST' });
+        await loadApps();
       } catch (e) { alert(e.message); }
     }
 
-    async function triggerBuild(projectId) {
+    async function deleteApp(appId) {
+      if (!confirm('Are you sure you want to delete this small software?')) return;
       try {
-        const randomSha = Math.random().toString(36).substring(2, 9);
-        await fetchApi(`/api/v1/projects/${projectId}/builds`, {
-          method: 'POST',
-          body: JSON.stringify({ commit_sha: randomSha })
-        });
-        await loadWorkspaceData();
+        await fetch(`/api/v1/apps/${appId}`, { method: 'DELETE' });
+        await loadApps();
       } catch (e) { alert(e.message); }
     }
 
-    async function triggerDeploy(projectId, environment) {
-      try {
-        await fetchApi(`/api/v1/projects/${projectId}/deploy`, {
-          method: 'POST',
-          body: JSON.stringify({ environment })
-        });
-        await loadWorkspaceData();
-      } catch (e) { alert(e.message); }
+    async function openLogs(appId, appName) {
+      activeLogAppId = appId;
+      document.getElementById('logsAppTitle').textContent = `Logs: ${appName}`;
+      openModal('logsModal');
+      await refreshActiveLogs();
     }
 
-    async function viewManifest(projectId, projectName) {
-      currentManifestProjectId = projectId;
-      document.getElementById('manifestProjectTitle').textContent = `Kubernetes Manifests: ${projectName}`;
-      openModal('manifestModal');
-      await reloadManifest();
-    }
-
-    async function reloadManifest() {
-      if (!currentManifestProjectId) return;
-      const env = document.getElementById('manifestEnvSelect').value;
-      const codeEl = document.getElementById('manifestCode');
-      codeEl.textContent = 'Rendering Jinja2 templates...';
-
+    async function refreshActiveLogs() {
+      if (!activeLogAppId) return;
+      const pre = document.getElementById('logsContent');
       try {
-        const res = await fetchApi(`/api/v1/projects/${currentManifestProjectId}/manifests`, {
-          method: 'POST',
-          body: JSON.stringify({ environment: env })
-        });
-        codeEl.textContent = res.combined_yaml;
+        const res = await fetchApi(`/api/v1/apps/${activeLogAppId}/logs`);
+        pre.textContent = res.logs.length ? res.logs.join('\n') : 'No logs recorded yet.';
       } catch (e) {
-        codeEl.textContent = `Error rendering manifest: ${e.message}`;
+        pre.textContent = 'Error loading logs: ' + e.message;
       }
     }
 
-    function copyManifest() {
-      const code = document.getElementById('manifestCode').textContent;
-      navigator.clipboard.writeText(code).then(() => alert('YAML copied to clipboard!'));
-    }
-
-    async function triggerSimulatedWebhook() {
-      const projectId = document.getElementById('simProjectSelect').value;
-      if (!projectId) {
-        alert('Please select a target project.');
-        return;
-      }
-      const sha = document.getElementById('simCommitSha').value.trim() || Math.random().toString(36).substring(2, 9);
-      try {
-        const res = await fetchApi(`/api/v1/webhooks/simulate`, {
-          method: 'POST',
-          body: JSON.stringify({ project_id: projectId, commit_sha: sha })
-        });
-        alert(`Webhook simulated! Build queued with SHA: ${sha}`);
-        await loadWorkspaceData();
-      } catch (e) { alert(e.message); }
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Google-Doc style share link copied: ' + text);
+      });
     }
 
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-    // Init and auto-refresh
-    loadTeams();
-    setInterval(loadWorkspaceData, 4000);
+    // Set default template in modal
+    loadTemplate('feedback');
+
+    // Init & periodic refresh
+    loadWorkspaces();
+    setInterval(loadApps, 4000);
   </script>
 </body>
 </html>

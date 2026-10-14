@@ -24,6 +24,7 @@ from app.db import (
     Membership,
     Project,
     Role,
+    SmallApp,
     Team,
     User,
     WebhookDelivery,
@@ -34,6 +35,7 @@ from app.db import (
 )
 from app.manifests import render_manifests
 from app.schemas import (
+    AppLogsResponse,
     BuildCreate,
     BuildResponse,
     DeploymentCreate,
@@ -42,10 +44,15 @@ from app.schemas import (
     ManifestPreviewResponse,
     ProjectCreate,
     ProjectResponse,
+    SmallAppCreate,
+    SmallAppResponse,
+    SmallAppUpdate,
     TeamCreate,
     TeamResponse,
     WebhookDeliveryResponse,
 )
+from app.runner import runner
+from app.proxy import proxy_app_request
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -101,7 +108,18 @@ async def simulate_build_pipeline(build_id: UUID, project_id: UUID, commit_sha: 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db(seed=True)
+    with SessionLocal() as db:
+        sample = db.query(SmallApp).first()
+        if sample and sample.status != "running":
+            try:
+                port = runner.deploy_and_start(sample.id, sample.slug, sample.runtime, sample.code, sample.entrypoint, sample.env_vars)
+                sample.port = port
+                sample.status = "running"
+                db.commit()
+            except Exception as e:
+                print(f"Notice: Could not auto-start sample app: {e}")
     yield
+    runner.shutdown_all()
 
 
 app = FastAPI(
@@ -386,3 +404,242 @@ def simulate_webhook(
         background_tasks.add_task(simulate_build_pipeline, build.id, project.id, commit_sha)
 
     return {"simulated": True, "build_id": str(build.id), "status": "queued"}
+
+
+# ============================================================================
+# YC RFS: "A Cloud for Small Software" — API & Live Process Engine
+# ============================================================================
+
+def make_slug(name: str) -> str:
+    import re
+    s = re.sub(r"[^\w\s-]", "", name.lower()).strip()
+    return re.sub(r"[-\s]+", "-", s) or "small-app"
+
+
+@app.get("/api/v1/apps", response_model=List[SmallAppResponse])
+def list_small_apps(
+    team_id: Optional[UUID] = Query(None),
+    db: Session = Depends(get_db)
+):
+    query = db.query(SmallApp)
+    if team_id:
+        query = query.filter(SmallApp.team_id == team_id)
+    apps = query.order_by(SmallApp.created_at.desc()).all()
+
+    results = []
+    for a in apps:
+        is_up = runner.is_running(a.id)
+        current_status = "running" if is_up else "stopped"
+        if a.status != current_status:
+            a.status = current_status
+            db.commit()
+
+        live_url = f"/live/{a.slug}/"
+        results.append(
+            SmallAppResponse(
+                id=a.id,
+                team_id=a.team_id,
+                name=a.name,
+                slug=a.slug,
+                description=a.description,
+                runtime=a.runtime,
+                entrypoint=a.entrypoint,
+                code=a.code,
+                port=runner.get_port(a.id) or a.port,
+                status=current_status,
+                is_public=a.is_public,
+                live_url=live_url,
+                created_at=a.created_at
+            )
+        )
+    return results
+
+
+@app.post("/api/v1/apps", response_model=SmallAppResponse, status_code=201)
+def create_small_app(payload: SmallAppCreate, db: Session = Depends(get_db)):
+    team = db.get(Team, payload.team_id)
+    if not team:
+        team = db.query(Team).first()
+        if not team:
+            raise HTTPException(404, "Workspace not found")
+        payload.team_id = team.id
+
+    raw_slug = payload.slug or make_slug(payload.name)
+    slug = raw_slug
+    counter = 1
+    while db.query(SmallApp).filter(SmallApp.slug == slug).first():
+        slug = f"{raw_slug}-{counter}"
+        counter += 1
+
+    app_id = uuid.uuid4()
+    entrypoint = "main.py" if payload.runtime == "python" else "index.html"
+
+    try:
+        port = runner.deploy_and_start(
+            app_id=app_id,
+            slug=slug,
+            runtime=payload.runtime,
+            code=payload.code,
+            entrypoint=entrypoint,
+            env_vars=payload.env_vars
+        )
+        status = "running"
+    except Exception as e:
+        port = None
+        status = "error"
+
+    small_app = SmallApp(
+        id=app_id,
+        team_id=payload.team_id,
+        name=payload.name,
+        slug=slug,
+        description=payload.description,
+        runtime=payload.runtime,
+        entrypoint=entrypoint,
+        code=payload.code,
+        port=port,
+        status=status,
+        is_public=payload.is_public,
+        env_vars=payload.env_vars
+    )
+    db.add(small_app)
+    db.commit()
+    db.refresh(small_app)
+
+    return SmallAppResponse(
+        id=small_app.id,
+        team_id=small_app.team_id,
+        name=small_app.name,
+        slug=small_app.slug,
+        description=small_app.description,
+        runtime=small_app.runtime,
+        entrypoint=small_app.entrypoint,
+        code=small_app.code,
+        port=port,
+        status=status,
+        is_public=small_app.is_public,
+        live_url=f"/live/{small_app.slug}/",
+        created_at=small_app.created_at
+    )
+
+
+@app.get("/api/v1/apps/{app_id}", response_model=SmallAppResponse)
+def get_small_app(app_id: UUID, db: Session = Depends(get_db)):
+    app_obj = db.get(SmallApp, app_id)
+    if not app_obj:
+        raise HTTPException(404, "Small software not found")
+    is_up = runner.is_running(app_obj.id)
+    return SmallAppResponse(
+        id=app_obj.id,
+        team_id=app_obj.team_id,
+        name=app_obj.name,
+        slug=app_obj.slug,
+        description=app_obj.description,
+        runtime=app_obj.runtime,
+        entrypoint=app_obj.entrypoint,
+        code=app_obj.code,
+        port=runner.get_port(app_obj.id) or app_obj.port,
+        status="running" if is_up else "stopped",
+        is_public=app_obj.is_public,
+        live_url=f"/live/{app_obj.slug}/",
+        created_at=app_obj.created_at
+    )
+
+
+@app.post("/api/v1/apps/{app_id}/start", response_model=SmallAppResponse)
+def start_small_app(app_id: UUID, db: Session = Depends(get_db)):
+    app_obj = db.get(SmallApp, app_id)
+    if not app_obj:
+        raise HTTPException(404, "Small software not found")
+
+    try:
+        port = runner.deploy_and_start(
+            app_id=app_obj.id,
+            slug=app_obj.slug,
+            runtime=app_obj.runtime,
+            code=app_obj.code,
+            entrypoint=app_obj.entrypoint,
+            env_vars=app_obj.env_vars
+        )
+        app_obj.port = port
+        app_obj.status = "running"
+        db.commit()
+    except Exception as e:
+        raise HTTPException(500, f"Failed to start app: {e}")
+
+    return get_small_app(app_id, db)
+
+
+@app.post("/api/v1/apps/{app_id}/stop", response_model=SmallAppResponse)
+def stop_small_app(app_id: UUID, db: Session = Depends(get_db)):
+    app_obj = db.get(SmallApp, app_id)
+    if not app_obj:
+        raise HTTPException(404, "Small software not found")
+
+    runner.stop_app(app_id)
+    app_obj.status = "stopped"
+    db.commit()
+    return get_small_app(app_id, db)
+
+
+@app.post("/api/v1/apps/{app_id}/restart", response_model=SmallAppResponse)
+def restart_small_app(app_id: UUID, db: Session = Depends(get_db)):
+    stop_small_app(app_id, db)
+    return start_small_app(app_id, db)
+
+
+@app.get("/api/v1/apps/{app_id}/logs", response_model=AppLogsResponse)
+def get_app_logs(app_id: UUID, db: Session = Depends(get_db)):
+    if not db.get(SmallApp, app_id):
+        raise HTTPException(404, "Small software not found")
+    logs = runner.get_logs(app_id)
+    return AppLogsResponse(app_id=app_id, logs=logs)
+
+
+@app.delete("/api/v1/apps/{app_id}", status_code=204)
+def delete_small_app(app_id: UUID, db: Session = Depends(get_db)):
+    app_obj = db.get(SmallApp, app_id)
+    if not app_obj:
+        raise HTTPException(404, "Small software not found")
+    runner.stop_app(app_id)
+    db.delete(app_obj)
+    db.commit()
+
+
+# ============================================================================
+# Reverse Proxy: Google-Doc Style Live URLs (/live/{app_slug}/...)
+# Includes auto-wake on request (Scale-to-Zero)
+# ============================================================================
+
+@app.api_route("/live/{app_slug}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"])
+@app.api_route("/live/{app_slug}/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"])
+async def live_app_proxy(app_slug: str, request: Request, path: str = ""):
+    with SessionLocal() as db:
+        small_app = db.query(SmallApp).filter(SmallApp.slug == app_slug).first()
+        if not small_app:
+            raise HTTPException(404, f"Small software '{app_slug}' not found.")
+
+        # Auto-wake scale-to-zero app
+        if not runner.is_running(small_app.id):
+            try:
+                port = runner.deploy_and_start(
+                    app_id=small_app.id,
+                    slug=small_app.slug,
+                    runtime=small_app.runtime,
+                    code=small_app.code,
+                    entrypoint=small_app.entrypoint,
+                    env_vars=small_app.env_vars
+                )
+                small_app.port = port
+                small_app.status = "running"
+                db.commit()
+            except Exception as e:
+                raise HTTPException(500, f"Failed to wake up '{app_slug}': {e}")
+        else:
+            port = runner.get_port(small_app.id) or small_app.port
+
+    if not port:
+        raise HTTPException(502, f"Small software '{app_slug}' is not bound to a port.")
+
+    return await proxy_app_request(port, path, request)
+

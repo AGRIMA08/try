@@ -26,6 +26,19 @@ class Deployment(IdMixin, Base):
     __tablename__="deployments"; project_id: Mapped[uuid.UUID]=mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True); build_id: Mapped[uuid.UUID]=mapped_column(ForeignKey("builds.id")); environment: Mapped[str]=mapped_column(String(32)); status: Mapped[str]=mapped_column(String(32), default="pending"); live_url: Mapped[str|None]=mapped_column(String(2048))
 class WebhookDelivery(IdMixin, Base):
     __tablename__="webhook_deliveries"; delivery_id: Mapped[str]=mapped_column(String(255), unique=True); event_type: Mapped[str]=mapped_column(String(80)); payload: Mapped[dict]=mapped_column(JSON)
+class SmallApp(IdMixin, Base):
+    __tablename__="small_apps"
+    team_id: Mapped[uuid.UUID]=mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]=mapped_column(String(120))
+    slug: Mapped[str]=mapped_column(String(120), unique=True, index=True)
+    description: Mapped[str|None]=mapped_column(String(500), default="")
+    runtime: Mapped[str]=mapped_column(String(32), default="python")
+    entrypoint: Mapped[str]=mapped_column(String(120), default="main.py")
+    code: Mapped[str]=mapped_column(String, default="")
+    port: Mapped[int|None]=mapped_column(default=None)
+    status: Mapped[str]=mapped_column(String(32), default="stopped")
+    is_public: Mapped[bool]=mapped_column(default=True)
+    env_vars: Mapped[dict]=mapped_column(JSON, default=dict)
 
 engine=create_engine(settings().database_url, pool_pre_ping=True)
 SessionLocal=sessionmaker(bind=engine, autoflush=False)
@@ -52,4 +65,46 @@ def init_db(seed: bool = True):
                 )
                 db.add_all([membership, demo_project])
                 db.commit()
+
+            if not db.query(SmallApp).first():
+                team = db.query(Team).first()
+                if team:
+                    sample_app = SmallApp(
+                        team_id=team.id,
+                        name="Feedback Micro-API",
+                        slug="feedback-api",
+                        description="AI-generated lightweight feedback collector with auto-provisioned SQLite",
+                        runtime="python",
+                        entrypoint="main.py",
+                        code='''from fastapi import FastAPI
+import sqlite3
+
+app = FastAPI(title="Feedback Micro-API")
+conn = sqlite3.connect("app.db", check_same_thread=False)
+conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, comment TEXT)")
+conn.commit()
+
+@app.get("/")
+def home():
+    return {"message": "Feedback Micro-API is live!", "status": "online", "cloud": "TeamDeploy (YC Edition)"}
+
+@app.get("/items")
+def list_feedback():
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, user, comment FROM feedback")
+    return [{"id": r[0], "user": r[1], "comment": r[2]} for r in cursor.fetchall()]
+
+@app.post("/items")
+def add_feedback(user: str, comment: str):
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO feedback (user, comment) VALUES (?, ?)", (user, comment))
+    conn.commit()
+    return {"saved": True, "user": user, "comment": comment}
+''',
+                        status="stopped",
+                        is_public=True
+                    )
+                    db.add(sample_app)
+                    db.commit()
+
 
