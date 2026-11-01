@@ -25,12 +25,12 @@ async def proxy_app_request(target_port: int, path: str, request: Request) -> Re
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             content = resp.read()
-            resp_headers = dict(resp.headers)
-            content_type = resp_headers.get("Content-Type", "text/plain")
+            content_type = resp.headers.get("content-type") or resp.headers.get("Content-Type") or "text/html; charset=utf-8"
             return Response(content=content, status_code=resp.status, media_type=content_type)
     except urllib.error.HTTPError as he:
         content = he.read()
-        return Response(content=content, status_code=he.code, media_type=he.headers.get("Content-Type", "text/plain"))
+        content_type = he.headers.get("content-type") or he.headers.get("Content-Type") or "text/html; charset=utf-8"
+        return Response(content=content, status_code=he.code, media_type=content_type)
     except urllib.error.URLError as ue:
         raise HTTPException(status_code=502, detail=f"Cannot reach small software on port {target_port}: {ue.reason}")
     except Exception as e:
