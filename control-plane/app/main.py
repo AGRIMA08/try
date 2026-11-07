@@ -3,13 +3,14 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -27,6 +28,7 @@ from app.db import (
     SmallApp,
     Team,
     User,
+    UserSession,
     WebhookDelivery,
     engine,
     get_db,
@@ -36,25 +38,84 @@ from app.db import (
 from app.manifests import render_manifests
 from app.schemas import (
     AppLogsResponse,
+    AuthResponse,
     BuildCreate,
     BuildResponse,
     DeploymentCreate,
     DeploymentResponse,
+    InviteMemberRequest,
+    LoginRequest,
     ManifestPreviewRequest,
     ManifestPreviewResponse,
     ProjectCreate,
     ProjectResponse,
+    RoleEnum,
+    SignUpRequest,
     SmallAppCreate,
     SmallAppResponse,
     SmallAppUpdate,
     TeamCreate,
+    TeamMemberResponse,
     TeamResponse,
+    UserResponse,
     WebhookDeliveryResponse,
 )
 from app.runner import runner
 from app.proxy import proxy_app_request
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
+    return f"{salt.hex()}:{key.hex()}"
+
+
+def verify_password(stored: str, password: str) -> bool:
+    try:
+        if not stored or ":" not in stored:
+            return False
+        salt_hex, key_hex = stored.split(":", 1)
+        salt = bytes.fromhex(salt_hex)
+        expected_key = bytes.fromhex(key_hex)
+        derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
+        return hmac.compare_digest(derived, expected_key)
+    except Exception:
+        return False
+
+
+def get_current_user_optional(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    db: Session = Depends(get_db)
+) -> Optional[User]:
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split("Bearer ", 1)[1].strip()
+    if not token:
+        token = request.cookies.get("session_token")
+    if not token:
+        return None
+
+    sess = db.query(UserSession).filter(UserSession.token == token).first()
+    if not sess:
+        return None
+    return db.get(User, sess.user_id)
+
+
+def get_current_user(
+    user: Optional[User] = Depends(get_current_user_optional)
+) -> User:
+    if not user:
+        raise HTTPException(401, "Authentication required. Please sign in or create an account.")
+    return user
+
+
+def make_slug(name: str) -> str:
+    import re
+    s = re.sub(r"[^\w\s-]", "", name.lower()).strip()
+    return re.sub(r"[-\s]+", "-", s) or "workspace"
 
 
 def dispatch_build_to_redis(build_id: str, project_id: str, repo_url: str, commit_sha: str) -> bool:
@@ -107,17 +168,8 @@ async def simulate_build_pipeline(build_id: UUID, project_id: UUID, commit_sha: 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db(seed=True)
-    with SessionLocal() as db:
-        sample = db.query(SmallApp).first()
-        if sample and sample.status != "running":
-            try:
-                port = runner.deploy_and_start(sample.id, sample.slug, sample.runtime, sample.code, sample.entrypoint, sample.env_vars)
-                sample.port = port
-                sample.status = "running"
-                db.commit()
-            except Exception as e:
-                print(f"Notice: Could not auto-start sample app: {e}")
+    # Strict Clean Slate standard: no dummy seed data
+    init_db(seed=False)
     yield
     runner.shutdown_all()
 
@@ -125,7 +177,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="TeamDeploy Control Plane",
     version="0.1.0",
-    description="Collaborative cloud deployment workspace API",
+    description="Global Multi-Tenant Cloud Platform for Small Software",
     lifespan=lifespan
 )
 
@@ -146,38 +198,338 @@ def index():
     index_file = STATIC_DIR / "index.html"
     if index_file.exists():
         return FileResponse(index_file)
-    return "<h1>TeamDeploy API is running. Visit /docs for the API reference.</h1>"
+    return "<h1>TeamDeploy Cloud is running. Visit /docs for API reference.</h1>"
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.1.0"}
+    return {"status": "ok", "version": "0.1.0", "engine": "scale-to-zero-active"}
 
 
-# Workspaces / Teams
+# ============================================================================
+# Multi-Tenant Authentication & Session Management
+# ============================================================================
+
+@app.post("/api/v1/auth/signup", response_model=AuthResponse, status_code=201)
+def signup(payload: SignUpRequest, response: Response, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    existing_user = db.query(User).filter(User.email == email).first()
+    if existing_user:
+        raise HTTPException(400, "An account with this email already exists.")
+
+    user = User(
+        email=email,
+        display_name=payload.full_name.strip(),
+        password_hash=hash_password(payload.password)
+    )
+    db.add(user)
+    db.flush()
+
+    raw_slug = make_slug(payload.workspace_name)
+    slug = raw_slug
+    counter = 1
+    while db.query(Team).filter(Team.slug == slug).first():
+        slug = f"{raw_slug}-{counter}"
+        counter += 1
+
+    team = Team(
+        name=payload.workspace_name.strip(),
+        slug=slug,
+        plan="free"
+    )
+    db.add(team)
+    db.flush()
+
+    membership = Membership(
+        team_id=team.id,
+        user_id=user.id,
+        role=Role.owner
+    )
+    db.add(membership)
+
+    token = secrets.token_hex(32)
+    session = UserSession(token=token, user_id=user.id)
+    db.add(session)
+    db.commit()
+    db.refresh(user)
+    db.refresh(team)
+
+    response.set_cookie(
+        key="session_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=30 * 24 * 3600
+    )
+
+    return AuthResponse(
+        token=token,
+        user=UserResponse(
+            id=user.id,
+            email=user.email,
+            display_name=user.display_name,
+            created_at=user.created_at
+        ),
+        workspaces=[
+            TeamResponse(
+                id=team.id,
+                name=team.name,
+                slug=team.slug,
+                plan=team.plan,
+                created_at=team.created_at
+            )
+        ]
+    )
+
+
+@app.post("/api/v1/auth/login", response_model=AuthResponse)
+def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email).first()
+    if not user or not verify_password(user.password_hash, payload.password):
+        raise HTTPException(401, "Invalid email or password.")
+
+    token = secrets.token_hex(32)
+    session = UserSession(token=token, user_id=user.id)
+    db.add(session)
+    db.commit()
+
+    teams = (
+        db.query(Team)
+        .join(Membership, Membership.team_id == Team.id)
+        .filter(Membership.user_id == user.id)
+        .all()
+    )
+
+    response.set_cookie(
+        key="session_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=30 * 24 * 3600
+    )
+
+    return AuthResponse(
+        token=token,
+        user=UserResponse(
+            id=user.id,
+            email=user.email,
+            display_name=user.display_name,
+            created_at=user.created_at
+        ),
+        workspaces=[
+            TeamResponse(
+                id=t.id,
+                name=t.name,
+                slug=t.slug,
+                plan=t.plan,
+                created_at=t.created_at
+            )
+            for t in teams
+        ]
+    )
+
+
+@app.get("/api/v1/auth/me", response_model=AuthResponse)
+def me(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    db: Session = Depends(get_db)
+):
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split("Bearer ", 1)[1].strip()
+    if not token:
+        token = request.cookies.get("session_token")
+    if not token:
+        raise HTTPException(401, "Not authenticated")
+
+    sess = db.query(UserSession).filter(UserSession.token == token).first()
+    if not sess:
+        raise HTTPException(401, "Session expired or invalid")
+
+    user = db.get(User, sess.user_id)
+    if not user:
+        raise HTTPException(401, "User not found")
+
+    teams = (
+        db.query(Team)
+        .join(Membership, Membership.team_id == Team.id)
+        .filter(Membership.user_id == user.id)
+        .all()
+    )
+
+    return AuthResponse(
+        token=token,
+        user=UserResponse(
+            id=user.id,
+            email=user.email,
+            display_name=user.display_name,
+            created_at=user.created_at
+        ),
+        workspaces=[
+            TeamResponse(
+                id=t.id,
+                name=t.name,
+                slug=t.slug,
+                plan=t.plan,
+                created_at=t.created_at
+            )
+            for t in teams
+        ]
+    )
+
+
+@app.post("/api/v1/auth/logout")
+def logout(
+    request: Request,
+    response: Response,
+    authorization: Optional[str] = Header(None),
+    db: Session = Depends(get_db)
+):
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split("Bearer ", 1)[1].strip()
+    if not token:
+        token = request.cookies.get("session_token")
+
+    if token:
+        db.query(UserSession).filter(UserSession.token == token).delete()
+        db.commit()
+
+    response.delete_cookie(key="session_token")
+    return {"ok": True}
+
+
+# ============================================================================
+# Workspaces / Teams & Member Management
+# ============================================================================
+
 @app.get("/api/v1/teams", response_model=List[TeamResponse])
-def list_teams(db: Session = Depends(get_db)):
-    return db.query(Team).order_by(Team.created_at.desc()).all()
+def list_teams(current_user: Optional[User] = Depends(get_current_user_optional), db: Session = Depends(get_db)):
+    if current_user:
+        return (
+            db.query(Team)
+            .join(Membership, Membership.team_id == Team.id)
+            .filter(Membership.user_id == current_user.id)
+            .order_by(Team.created_at.desc())
+            .all()
+        )
+    return []
 
 
 @app.post("/api/v1/teams", response_model=TeamResponse, status_code=201)
-def create_team(payload: TeamCreate, db: Session = Depends(get_db)):
-    existing = db.query(Team).filter(Team.name == payload.name).first()
-    if existing:
-        return existing
-    team = Team(name=payload.name)
+def create_team(payload: TeamCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    raw_slug = make_slug(payload.name)
+    slug = raw_slug
+    counter = 1
+    while db.query(Team).filter(Team.slug == slug).first():
+        slug = f"{raw_slug}-{counter}"
+        counter += 1
+
+    team = Team(name=payload.name, slug=slug, plan="free")
     db.add(team)
+    db.flush()
+
+    membership = Membership(
+        team_id=team.id,
+        user_id=current_user.id,
+        role=Role.owner
+    )
+    db.add(membership)
     db.commit()
     db.refresh(team)
     return team
 
 
 @app.get("/api/v1/teams/{team_id}", response_model=TeamResponse)
-def get_team(team_id: UUID, db: Session = Depends(get_db)):
+def get_team(team_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    membership = db.query(Membership).filter(Membership.team_id == team_id, Membership.user_id == current_user.id).first()
+    if not membership:
+        raise HTTPException(403, "Access denied to this workspace")
     team = db.get(Team, team_id)
     if not team:
         raise HTTPException(404, "Workspace not found")
     return team
+
+
+@app.get("/api/v1/teams/{team_id}/members", response_model=List[TeamMemberResponse])
+def get_team_members(team_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    membership = db.query(Membership).filter(Membership.team_id == team_id, Membership.user_id == current_user.id).first()
+    if not membership:
+        raise HTTPException(403, "Access denied to this workspace")
+
+    members = (
+        db.query(Membership, User)
+        .join(User, User.id == Membership.user_id)
+        .filter(Membership.team_id == team_id)
+        .all()
+    )
+
+    return [
+        TeamMemberResponse(
+            id=m.id,
+            team_id=m.team_id,
+            user_id=u.id,
+            email=u.email,
+            display_name=u.display_name,
+            role=m.role.value if hasattr(m.role, "value") else str(m.role),
+            created_at=m.created_at
+        )
+        for m, u in members
+    ]
+
+
+@app.post("/api/v1/teams/{team_id}/members", response_model=TeamMemberResponse, status_code=201)
+def add_team_member(
+    team_id: UUID,
+    payload: InviteMemberRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    team = db.get(Team, team_id)
+    if not team:
+        raise HTTPException(404, "Workspace not found")
+
+    caller_membership = db.query(Membership).filter(Membership.team_id == team_id, Membership.user_id == current_user.id).first()
+    if not caller_membership or caller_membership.role not in [Role.owner, Role.admin]:
+        raise HTTPException(403, "Only workspace owners or admins can add members")
+
+    email = payload.email.strip().lower()
+    target_user = db.query(User).filter(User.email == email).first()
+    if not target_user:
+        target_user = User(
+            email=email,
+            display_name=payload.display_name.strip(),
+            password_hash=""
+        )
+        db.add(target_user)
+        db.flush()
+
+    existing_membership = db.query(Membership).filter(Membership.team_id == team_id, Membership.user_id == target_user.id).first()
+    if existing_membership:
+        raise HTTPException(400, "User is already a member of this workspace")
+
+    new_role = Role(payload.role.value) if hasattr(payload.role, "value") else Role(payload.role)
+    new_membership = Membership(
+        team_id=team_id,
+        user_id=target_user.id,
+        role=new_role
+    )
+    db.add(new_membership)
+    db.commit()
+    db.refresh(new_membership)
+
+    return TeamMemberResponse(
+        id=new_membership.id,
+        team_id=team_id,
+        user_id=target_user.id,
+        email=target_user.email,
+        display_name=target_user.display_name,
+        role=new_membership.role.value if hasattr(new_membership.role, "value") else str(new_membership.role),
+        created_at=new_membership.created_at
+    )
+
 
 
 # Projects
@@ -410,20 +762,21 @@ def simulate_webhook(
 # YC RFS: "A Cloud for Small Software" — API & Live Process Engine
 # ============================================================================
 
-def make_slug(name: str) -> str:
-    import re
-    s = re.sub(r"[^\w\s-]", "", name.lower()).strip()
-    return re.sub(r"[-\s]+", "-", s) or "small-app"
-
-
 @app.get("/api/v1/apps", response_model=List[SmallAppResponse])
 def list_small_apps(
     team_id: Optional[UUID] = Query(None),
+    current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db)
 ):
     query = db.query(SmallApp)
     if team_id:
         query = query.filter(SmallApp.team_id == team_id)
+    elif current_user:
+        user_team_ids = [m.team_id for m in db.query(Membership).filter(Membership.user_id == current_user.id).all()]
+        query = query.filter(SmallApp.team_id.in_(user_team_ids))
+    else:
+        return []
+
     apps = query.order_by(SmallApp.created_at.desc()).all()
 
     results = []
@@ -456,13 +809,21 @@ def list_small_apps(
 
 
 @app.post("/api/v1/apps", response_model=SmallAppResponse, status_code=201)
-def create_small_app(payload: SmallAppCreate, db: Session = Depends(get_db)):
+def create_small_app(
+    payload: SmallAppCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     team = db.get(Team, payload.team_id)
     if not team:
-        team = db.query(Team).first()
-        if not team:
-            raise HTTPException(404, "Workspace not found")
-        payload.team_id = team.id
+        raise HTTPException(404, "Workspace not found")
+
+    membership = db.query(Membership).filter(
+        Membership.team_id == team.id,
+        Membership.user_id == current_user.id
+    ).first()
+    if not membership:
+        raise HTTPException(403, "You do not have permission to deploy in this workspace")
 
     raw_slug = payload.slug or make_slug(payload.name)
     slug = raw_slug

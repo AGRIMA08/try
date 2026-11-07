@@ -3,189 +3,652 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TeamDeploy | A Cloud for Small Software (YC Edition)</title>
+  <title>TeamDeploy | The Global Cloud for Small Software</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-    body { font-family: 'Inter', sans-serif; background-color: #080c14; color: #f3f4f6; }
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #07090e; color: #f3f4f6; }
     pre, code, .font-mono { font-family: 'JetBrains Mono', monospace; }
-    .glass { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.08); }
-    .card-hover:hover { border-color: rgba(99, 102, 241, 0.4); transform: translateY(-2px); transition: all 0.2s ease; }
-    .tab-active { border-bottom: 2px solid #6366f1; color: #ffffff; }
+    .glass { background: rgba(13, 18, 30, 0.78); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.07); }
+    .glass-card { background: rgba(18, 24, 40, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
+    .card-hover:hover { border-color: rgba(99, 102, 241, 0.45); transform: translateY(-2px); box-shadow: 0 12px 30px -10px rgba(99, 102, 241, 0.2); transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+    .gradient-text { background: linear-gradient(135deg, #a5b4fc 0%, #6366f1 50%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .tab-active { border-bottom: 2px solid #6366f1; color: #ffffff; font-weight: 600; }
   </style>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col antialiased">
 
-  <!-- Header -->
-  <header class="glass sticky top-0 z-40 px-6 py-4 border-b border-gray-800">
+  <!-- ========================================================================= -->
+  <!-- Top Navigation Bar                                                        -->
+  <!-- ========================================================================= -->
+  <header class="glass sticky top-0 z-40 px-6 py-3.5 border-b border-gray-800/80">
     <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+      
+      <!-- Brand Logo -->
+      <a href="/" class="flex items-center gap-3 group cursor-pointer">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition">
           <i class="fa-solid fa-cloud-bolt text-white text-lg"></i>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold tracking-tight text-white">TeamDeploy</h1>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 uppercase tracking-wide">
-              YC RFS Edition
+            <span class="text-xl font-bold tracking-tight text-white group-hover:text-indigo-300 transition">TeamDeploy</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 uppercase tracking-wider">
+              Cloud Engine
             </span>
           </div>
-          <p class="text-xs text-gray-400">A Cloud for Small Software • Instant Code-to-URL</p>
+          <p class="text-[11px] text-gray-400">The Global Cloud for Small Software</p>
+        </div>
+      </a>
+
+      <!-- Unauthenticated Nav Items (Public SaaS mode) -->
+      <div id="publicNav" class="hidden md:flex items-center gap-6 text-xs font-medium text-gray-300">
+        <a href="#how-it-works" class="hover:text-white transition">How It Works</a>
+        <a href="#cloud-difference" class="hover:text-white transition">Why A Cloud?</a>
+        <a href="#templates-section" class="hover:text-white transition">Templates</a>
+        <a href="#pricing-section" class="hover:text-white transition">Pricing</a>
+      </div>
+
+      <!-- Public Auth Buttons -->
+      <div id="publicAuthButtons" class="flex items-center gap-3">
+        <button onclick="openModal('loginModal')" class="text-xs font-semibold text-gray-300 hover:text-white px-3.5 py-2 rounded-lg hover:bg-gray-800/60 transition">
+          Sign In
+        </button>
+        <button onclick="openModal('signupModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-lg shadow-indigo-600/30 hover:shadow-indigo-600/50 transition flex items-center gap-1.5">
+          <span>Get Started Free</span>
+          <i class="fa-solid fa-arrow-right text-[10px]"></i>
+        </button>
+      </div>
+
+      <!-- Authenticated User Control Bar (Dashboard mode) -->
+      <div id="authNav" class="hidden flex items-center gap-4">
+        <!-- Workspace Selector -->
+        <div class="flex items-center gap-2 bg-gray-900/90 px-3 py-1.5 rounded-lg border border-gray-800 text-xs">
+          <i class="fa-solid fa-building-user text-indigo-400"></i>
+          <span class="text-gray-400">Workspace:</span>
+          <select id="teamSelector" onchange="switchTeam()" class="bg-transparent font-semibold text-white focus:outline-none cursor-pointer">
+            <option value="">Loading...</option>
+          </select>
+          <button onclick="openModal('newWorkspaceModal')" title="Create New Workspace" class="text-gray-400 hover:text-white ml-1">
+            <i class="fa-solid fa-plus text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Deploy Button -->
+        <button onclick="openModal('newAppModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Deploy Software</span>
+        </button>
+
+        <!-- User Profile Pill -->
+        <div class="flex items-center gap-2 pl-2 border-l border-gray-800">
+          <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-xs font-bold text-white shadow-sm" id="userAvatar">
+            U
+          </div>
+          <span id="userName" class="text-xs font-medium text-gray-200 hidden sm:inline">User</span>
+          <button onclick="logout()" class="text-gray-400 hover:text-red-400 text-xs px-2 py-1.5 rounded hover:bg-gray-800/60 transition" title="Log Out">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-4">
-        <div class="flex items-center gap-2 bg-gray-900/90 px-3 py-1.5 rounded-lg border border-gray-800 text-sm">
-          <i class="fa-solid fa-users text-indigo-400"></i>
-          <span class="text-xs text-gray-400">Workspace:</span>
-          <select id="teamSelector" onchange="switchTeam()" class="bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer">
-            <option value="">Loading workspaces...</option>
-          </select>
-        </div>
-        <button onclick="openModal('newAppModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-bolt"></i> Deploy Small Software
-        </button>
-      </div>
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-8">
-    
-    <!-- Hero / Value Prop Banner -->
-    <div class="glass rounded-2xl p-6 border border-gray-800 bg-gradient-to-r from-indigo-950/40 via-gray-900/60 to-purple-950/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-      <div>
-        <h2 class="text-lg font-bold text-white flex items-center gap-2">
-          <span>Google-Doc Style Sharing for Bespoke Software</span>
-          <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30 font-mono">Zero-DevOps</span>
-        </h2>
-        <p class="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed">
-          AI agents make writing small software instant. TeamDeploy makes running, hosting, and sharing it instant. Every app gets auto-provisioned SQLite persistence, automatic scale-to-zero wake-up, and an immediate live URL.
+  <!-- ========================================================================= -->
+  <!-- PUBLIC SAAS LANDING PAGE (Shown when NOT logged in)                       -->
+  <!-- ========================================================================= -->
+  <div id="publicLanding" class="flex-1 space-y-24 pb-20">
+
+    <!-- Hero Section -->
+    <section class="max-w-6xl mx-auto px-6 pt-16 md:pt-24 text-center space-y-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-medium">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Zero DevOps • Instant Code-to-URL • Permanent SQLite Storage
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-tight">
+        The Cloud Platform for <span class="gradient-text">Small Software</span>
+      </h1>
+
+      <p class="text-base sm:text-lg text-gray-300 max-w-2xl mx-auto leading-relaxed font-normal">
+        Turn AI-generated scripts into live, production team tools in 2 seconds. Every app gets a live Google-Doc style link, isolated SQLite persistence, and instant scale-to-zero wake-up.
+      </p>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+        <button onclick="openModal('signupModal')" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-6 py-3.5 rounded-xl shadow-xl shadow-indigo-600/30 transition flex items-center justify-center gap-2">
+          <span>Create Workspace for Your Team</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+        <button onclick="openModal('loginModal')" class="w-full sm:w-auto glass hover:bg-gray-800/60 text-gray-200 font-semibold text-sm px-6 py-3.5 rounded-xl border border-gray-700 transition">
+          Sign In to Existing Cloud
+        </button>
+      </div>
+
+      <!-- Trust Features Pill Row -->
+      <div class="pt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-gray-400 font-medium">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-database text-emerald-400"></i> Auto-Injected SQLite (<code class="text-indigo-300">app.db</code>)
+        </div>
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-bolt text-amber-400"></i> Scale-to-Zero Auto Wake
+        </div>
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-share-nodes text-cyan-400"></i> Google-Doc Style Sharing
+        </div>
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-purple-400"></i> Multi-Tenant Team Isolation
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works (For Non-Coders and Managers) -->
+    <section id="how-it-works" class="max-w-6xl mx-auto px-6 space-y-12">
+      <div class="text-center space-y-2">
+        <span class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Simple & Frictionless</span>
+        <h2 class="text-3xl font-bold text-white">How Any Team Can Deploy in 3 Steps</h2>
+        <p class="text-sm text-gray-400 max-w-xl mx-auto">No Docker, no Kubernetes, no cloud bills, and no IT tickets required.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+          <div class="w-12 h-12 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-xl font-bold border border-indigo-500/20">
+            1
+          </div>
+          <h3 class="text-lg font-bold text-white">Ask AI or Paste Code</h3>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            Prompt ChatGPT, Claude, or DeepSeek: <em>"Write a 1-file Python FastAPI app with SQLite for team pulse and task distribution."</em>
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+          <div class="w-12 h-12 rounded-xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center text-xl font-bold border border-cyan-500/20">
+            2
+          </div>
+          <h3 class="text-lg font-bold text-white">Instant One-Click Deploy</h3>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            Paste the code into TeamDeploy. The cloud automatically provisions dynamic sandboxing, injects a dedicated <code class="text-indigo-300">app.db</code> SQLite file, and starts the process.
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+          <div class="w-12 h-12 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center text-xl font-bold border border-emerald-500/20">
+            3
+          </div>
+          <h3 class="text-lg font-bold text-white">Share Like a Google Doc</h3>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            Send your teammates a link like <code class="text-emerald-400">/live/teampulse/</code>. Anyone on the team can use it immediately from any browser.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Why a Cloud and NOT just an app? (Educational comparison) -->
+    <section id="cloud-difference" class="max-w-6xl mx-auto px-6 space-y-12">
+      <div class="text-center space-y-2">
+        <span class="text-xs font-bold text-amber-400 uppercase tracking-widest">Fundamental Difference</span>
+        <h2 class="text-3xl font-bold text-white">Why Is This a Cloud and NOT Just an App?</h2>
+        <p class="text-sm text-gray-400 max-w-2xl mx-auto">
+          An app is a single tool (like Slack or Notion). TeamDeploy is an <strong>operating environment</strong> where you can host, run, supervise, and store infinite bespoke tools for your organization.
         </p>
       </div>
-      <div class="flex items-center gap-3">
-        <button onclick="quickDeployTemplate('feedback')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> + Feedback API
-        </button>
-        <button onclick="quickDeployTemplate('dashboard')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-chart-line text-cyan-400"></i> + Live Metrics
-        </button>
-      </div>
-    </div>
 
-    <!-- Stats Bar -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="glass p-4 rounded-xl border border-gray-800">
-        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Active Small Softwares</div>
-        <div id="statTotalApps" class="text-2xl font-bold mt-1 text-white">0</div>
-      </div>
-      <div class="glass p-4 rounded-xl border border-gray-800">
-        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Running Processes</div>
-        <div id="statRunningApps" class="text-2xl font-bold mt-1 text-emerald-400">0</div>
-      </div>
-      <div class="glass p-4 rounded-xl border border-gray-800">
-        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Auto-SQLite Databases</div>
-        <div id="statDatabases" class="text-2xl font-bold mt-1 text-indigo-400">0</div>
-      </div>
-      <div class="glass p-4 rounded-xl border border-gray-800">
-        <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Cloud Engine Status</div>
-        <div class="text-sm font-semibold mt-2 text-emerald-400 flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Scale-to-Zero Active
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Traditional Cloud -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+          <div class="text-xs font-bold text-red-400 uppercase tracking-wider">Heavyweight Clouds (AWS / GCP)</div>
+          <h3 class="text-base font-bold text-white">Complex & Costly Overkill</h3>
+          <ul class="text-xs text-gray-400 space-y-2.5">
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-red-400 mt-0.5"></i> Weeks configuring VPCs, IAM, and Kubernetes</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-red-400 mt-0.5"></i> Hundreds of dollars/month idle server costs</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-red-400 mt-0.5"></i> Requires dedicated DevOps engineers</li>
+          </ul>
+        </div>
+
+        <!-- Rigid No-Code -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+          <div class="text-xs font-bold text-amber-400 uppercase tracking-wider">App Builders (AppyPie / Bubble)</div>
+          <h3 class="text-base font-bold text-white">Proprietary Lock-in</h3>
+          <ul class="text-xs text-gray-400 space-y-2.5">
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-amber-400 mt-0.5"></i> Rigid drag-and-drop templates</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-amber-400 mt-0.5"></i> Cannot run raw custom Python code or algorithms</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-amber-400 mt-0.5"></i> Expensive per-seat software licensing</li>
+          </ul>
+        </div>
+
+        <!-- TeamDeploy -->
+        <div class="glass-card rounded-2xl p-6 border border-indigo-500/40 bg-indigo-950/20 space-y-4 shadow-xl shadow-indigo-600/10">
+          <div class="text-xs font-bold text-indigo-400 uppercase tracking-wider">TeamDeploy (The Small Software Cloud)</div>
+          <h3 class="text-base font-bold text-white">Pure Code, Zero DevOps</h3>
+          <ul class="text-xs text-gray-300 space-y-2.5">
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 mt-0.5"></i> Paste raw Python or HTML and run in 2 seconds</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 mt-0.5"></i> Scale-to-zero when idle (zero wasted compute)</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 mt-0.5"></i> Permanent isolated SQLite database per app</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 mt-0.5"></i> 100% clean slate: no dummy tasks or fake users</li>
+          </ul>
         </div>
       </div>
+    </section>
+
+    <!-- Templates Showcase -->
+    <section id="templates-section" class="max-w-6xl mx-auto px-6 space-y-10">
+      <div class="text-center space-y-2">
+        <span class="text-xs font-bold text-cyan-400 uppercase tracking-widest">Ready to Deploy</span>
+        <h2 class="text-3xl font-bold text-white">Pre-Engineered Starter Software</h2>
+        <p class="text-sm text-gray-400 max-w-xl mx-auto">Every template strictly follows the 5 Core Basics: Clean slate, real credentials, roster control, and SQLite persistence.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- TeamPulse Tracker -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4 flex flex-col justify-between card-hover">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-lg bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-list-check"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">TeamPulse: Progress & Distribution</h3>
+            <p class="text-xs text-gray-400 leading-relaxed">
+              Complete manager dashboard: register teammates, assign priorities, track progress percentages, and visualize team workload distribution.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-gray-800/80 flex items-center justify-between">
+            <span class="text-[11px] text-emerald-400 font-mono">Python + SQLite</span>
+            <button onclick="openModal('signupModal')" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+              Deploy this <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Customer Feedback API -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4 flex flex-col justify-between card-hover">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-lg bg-amber-600/20 text-amber-400 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-comments"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">Customer Feedback API & Portal</h3>
+            <p class="text-xs text-gray-400 leading-relaxed">
+              Clean feedback intake API storing comments, user ratings, and suggestions directly into your app's permanent SQLite table.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-gray-800/80 flex items-center justify-between">
+            <span class="text-[11px] text-emerald-400 font-mono">Python + SQLite</span>
+            <button onclick="openModal('signupModal')" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+              Deploy this <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live KPI Dashboard -->
+        <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4 flex flex-col justify-between card-hover">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-lg bg-cyan-600/20 text-cyan-400 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-chart-simple"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">Live Metrics & KPI View</h3>
+            <p class="text-xs text-gray-400 leading-relaxed">
+              Real-time milestone dashboard with visual progress indicators, perfect for TV monitors or team weekly check-ins.
+            </p>
+          </div>
+          <div class="pt-4 border-t border-gray-800/80 flex items-center justify-between">
+            <span class="text-[11px] text-cyan-400 font-mono">HTML5 / CSS</span>
+            <button onclick="openModal('signupModal')" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+              Deploy this <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="pricing-section" class="max-w-4xl mx-auto px-6 space-y-10">
+      <div class="text-center space-y-2">
+        <span class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Global SaaS Plans</span>
+        <h2 class="text-3xl font-bold text-white">Simple, Predictable Cloud Pricing</h2>
+        <p class="text-sm text-gray-400">Scale from one team manager to thousands of employees seamlessly.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass-card rounded-2xl p-8 border border-gray-800 space-y-6">
+          <div>
+            <h3 class="text-lg font-bold text-white">Free Starter</h3>
+            <p class="text-xs text-gray-400 mt-1">For managers testing bespoke team software</p>
+            <div class="text-3xl font-extrabold text-white mt-4">$0 <span class="text-xs text-gray-400 font-normal">/ forever</span></div>
+          </div>
+          <ul class="text-xs text-gray-300 space-y-3">
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Up to 5 Small Apps running</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Unlimited Team Members</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Permanent SQLite Storage (<code class="text-indigo-300">app.db</code>)</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Scale-to-Zero Auto Wake-up</li>
+          </ul>
+          <button onclick="openModal('signupModal')" class="w-full py-2.5 rounded-xl border border-gray-700 hover:border-indigo-500 text-xs font-semibold text-white transition">
+            Start Free
+          </button>
+        </div>
+
+        <div class="glass-card rounded-2xl p-8 border border-indigo-500/50 bg-indigo-950/20 space-y-6 shadow-xl shadow-indigo-600/10">
+          <div>
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-bold text-white">Pro Team</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">MOST POPULAR</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-1">For organizations replacing expensive SaaS</p>
+            <div class="text-3xl font-extrabold text-white mt-4">$29 <span class="text-xs text-gray-400 font-normal">/ month per org</span></div>
+          </div>
+          <ul class="text-xs text-gray-300 space-y-3">
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Unlimited Small Software Deployments</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Custom Company Subdomains</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Instant 0ms Process Keep-Alive</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Automated Database Backups</li>
+          </ul>
+          <button onclick="openModal('signupModal')" class="w-full bg-indigo-600 hover:bg-indigo-500 py-2.5 rounded-xl text-xs font-semibold text-white transition shadow-lg shadow-indigo-600/30">
+            Get Pro Workspace
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- AUTHENTICATED WORKSPACE CONSOLE (Shown when logged in)                     -->
+  <!-- ========================================================================= -->
+  <main id="authDashboard" class="hidden flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-8">
+
+    <!-- Workspace Banner -->
+    <div class="glass rounded-2xl p-6 border border-gray-800 bg-gradient-to-r from-indigo-950/40 via-gray-900/60 to-purple-950/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 id="activeWorkspaceName" class="text-xl font-bold text-white">Workspace</h2>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">Free Plan</span>
+        </div>
+        <p class="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed">
+          Google-Doc style live tools running in your cloud. Every tool has an isolated SQLite database and scale-to-zero wake-up.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="quickDeploy('teampulse')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-list-check text-indigo-400"></i> + TeamPulse Tracker
+        </button>
+        <button onclick="quickDeploy('feedback')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-comments text-amber-400"></i> + Feedback API
+        </button>
+      </div>
     </div>
 
-    <!-- Small Softwares Grid -->
-    <div>
-      <div class="flex items-center justify-between mb-4">
+    <!-- Navigation Tabs -->
+    <div class="flex items-center gap-6 border-b border-gray-800 text-xs">
+      <button onclick="switchTab('apps')" id="tabBtnApps" class="pb-3 text-indigo-400 tab-active transition flex items-center gap-2">
+        <i class="fa-solid fa-cubes"></i> Active Software
+      </button>
+      <button onclick="switchTab('team')" id="tabBtnTeam" class="pb-3 text-gray-400 hover:text-white transition flex items-center gap-2">
+        <i class="fa-solid fa-users"></i> Team Members & Roles
+      </button>
+      <button onclick="switchTab('guide')" id="tabBtnGuide" class="pb-3 text-gray-400 hover:text-white transition flex items-center gap-2">
+        <i class="fa-solid fa-book-open"></i> Cloud Architecture Guide
+      </button>
+    </div>
+
+    <!-- TAB 1: Apps Dashboard -->
+    <div id="tabAppsContent" class="space-y-6">
+      <!-- Stats Bar -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="glass p-4 rounded-xl border border-gray-800">
+          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Active Small Software</div>
+          <div id="statTotalApps" class="text-2xl font-bold mt-1 text-white">0</div>
+        </div>
+        <div class="glass p-4 rounded-xl border border-gray-800">
+          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Running Processes</div>
+          <div id="statRunningApps" class="text-2xl font-bold mt-1 text-emerald-400">0</div>
+        </div>
+        <div class="glass p-4 rounded-xl border border-gray-800">
+          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Persistent SQLite DBs</div>
+          <div id="statDatabases" class="text-2xl font-bold mt-1 text-indigo-400">0</div>
+        </div>
+        <div class="glass p-4 rounded-xl border border-gray-800">
+          <div class="text-gray-400 text-xs font-medium uppercase tracking-wider">Engine Status</div>
+          <div class="text-xs font-semibold mt-2 text-emerald-400 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Scale-to-Zero Active
+          </div>
+        </div>
+      </div>
+
+      <!-- Apps Grid -->
+      <div id="appsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Rendered dynamically via JavaScript -->
+      </div>
+    </div>
+
+    <!-- TAB 2: Team Members -->
+    <div id="tabTeamContent" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-layer-group text-indigo-400"></i> Deployed Small Software
-          </h3>
-          <p class="text-xs text-gray-400">Active tools, APIs, and mini-apps in this workspace</p>
+          <h3 class="text-base font-bold text-white">Workspace Members</h3>
+          <p class="text-xs text-gray-400">Teammates who can access and collaborate on small software in this organization.</p>
         </div>
-        <span class="text-xs text-gray-500 font-mono" id="lastUpdatedText">Auto-refreshing live</span>
+        <button onclick="openModal('inviteMemberModal')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+          <i class="fa-solid fa-user-plus"></i> + Add Teammate
+        </button>
       </div>
 
-      <div id="appsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        <div class="col-span-full text-center py-12 text-gray-500 text-sm glass rounded-2xl">
-          <i class="fa-solid fa-cube text-4xl mb-3 block text-gray-600"></i>
-          No small software deployed yet. Click "Deploy Small Software" to launch your first app.
+      <div class="glass rounded-xl border border-gray-800 overflow-hidden">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-gray-900/60 text-gray-400 uppercase tracking-wider border-b border-gray-800">
+            <tr>
+              <th class="px-4 py-3">Member</th>
+              <th class="px-4 py-3">Email</th>
+              <th class="px-4 py-3">Role</th>
+              <th class="px-4 py-3">Joined Date</th>
+            </tr>
+          </thead>
+          <tbody id="teamMembersList" class="divide-y divide-gray-800/60 text-gray-300">
+            <!-- Rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: Cloud Guide & The 5 Basics -->
+    <div id="tabGuideContent" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-shield-heart text-indigo-400"></i> The 5 Core Basics of Small Software
+        </h3>
+        <p class="text-xs text-gray-300 leading-relaxed">
+          Every app built or deployed on TeamDeploy follows these standards so teams get reliable, production-ready software without fictional data:
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div class="p-4 rounded-xl bg-gray-950/50 border border-gray-800">
+            <h4 class="text-xs font-bold text-white flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-broom text-amber-400"></i> 1. Clean Slate (Zero Dummy Data)
+            </h4>
+            <p class="text-xs text-gray-400">No fictional sample tasks or placeholder coworkers. Clean databases from day one.</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-gray-950/50 border border-gray-800">
+            <h4 class="text-xs font-bold text-white flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-key text-cyan-400"></i> 2. Real Credentials & Auth
+            </h4>
+            <p class="text-xs text-gray-400">Real manager login and authenticated team sessions instead of auto-logging in as "Alice".</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-gray-950/50 border border-gray-800">
+            <h4 class="text-xs font-bold text-white flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-address-book text-emerald-400"></i> 3. User-Defined Team Roster
+            </h4>
+            <p class="text-xs text-gray-400">Managers register their exact team members; tasks are only assigned to real teammates.</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-gray-950/50 border border-gray-800">
+            <h4 class="text-xs font-bold text-white flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-database text-purple-400"></i> 4. Permanent SQLite Persistence
+            </h4>
+            <p class="text-xs text-gray-400">Every app gets an isolated, permanent <code class="text-indigo-300">app.db</code> file in its storage directory.</p>
+          </div>
         </div>
       </div>
     </div>
 
   </main>
 
-  <!-- Modal: Deploy Small Software -->
-  <div id="newAppModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-    <div class="glass max-w-2xl w-full rounded-2xl p-6 border border-gray-700 shadow-2xl flex flex-col max-h-[90vh]">
+  <!-- ========================================================================= -->
+  <!-- MODALS                                                                    -->
+  <!-- ========================================================================= -->
+
+  <!-- Modal: Sign Up -->
+  <div id="signupModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-md w-full rounded-2xl p-6 border border-gray-700 shadow-2xl space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-gray-800">
         <div>
-          <h3 class="text-lg font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-bolt text-indigo-400"></i> Deploy Small Software
-          </h3>
-          <p class="text-xs text-gray-400">Instant code-to-URL with auto-provisioned SQLite</p>
+          <h3 class="text-base font-bold text-white">Create Global Workspace</h3>
+          <p class="text-xs text-gray-400">Start deploying small software for your team</p>
         </div>
-        <button onclick="closeModal('newAppModal')" class="text-gray-400 hover:text-white px-2 py-1">✕</button>
+        <button onclick="closeModal('signupModal')" class="text-gray-400 hover:text-white">✕</button>
       </div>
 
-      <div class="mt-4 space-y-4 flex-1 overflow-y-auto pr-1">
-        <!-- Template Quick Select -->
+      <div class="space-y-3">
         <div>
-          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Choose Starter Template or Custom Code</label>
-          <div class="grid grid-cols-3 gap-2 text-xs">
-            <button type="button" onclick="loadTemplate('feedback')" class="p-2.5 rounded-lg border border-gray-700 bg-gray-900/60 hover:border-indigo-500 text-left">
-              <div class="font-bold text-white">FastAPI + SQLite</div>
-              <div class="text-[10px] text-gray-400">Feedback CRUD API</div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Your Full Name</label>
+          <input id="signupName" type="text" placeholder="e.g. Sarah Connor" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Work Email</label>
+          <input id="signupEmail" type="email" placeholder="sarah@company.com" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Password</label>
+          <input id="signupPassword" type="password" placeholder="At least 6 characters" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Organization / Team Name</label>
+          <input id="signupWorkspace" type="text" placeholder="e.g. Acme Operations" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="handleSignup()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2.5 rounded-lg shadow-lg shadow-indigo-600/30 transition">
+          Create Free Workspace
+        </button>
+        <p class="text-[11px] text-gray-400 text-center mt-3">
+          Already have an account? <a href="#" onclick="closeModal('signupModal'); openModal('loginModal')" class="text-indigo-400 hover:underline">Sign In</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Sign In -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-sm w-full rounded-2xl p-6 border border-gray-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div>
+          <h3 class="text-base font-bold text-white">Sign In</h3>
+          <p class="text-xs text-gray-400">Access your cloud workspaces</p>
+        </div>
+        <button onclick="closeModal('loginModal')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Work Email</label>
+          <input id="loginEmail" type="email" placeholder="sarah@company.com" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Password</label>
+          <input id="loginPassword" type="password" placeholder="••••••••" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="handleLogin()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2.5 rounded-lg shadow-lg shadow-indigo-600/30 transition">
+          Sign In
+        </button>
+        <p class="text-[11px] text-gray-400 text-center mt-3">
+          New to TeamDeploy? <a href="#" onclick="closeModal('loginModal'); openModal('signupModal')" class="text-indigo-400 hover:underline">Create an account</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Deploy Small Software -->
+  <div id="newAppModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-2xl w-full rounded-2xl p-6 border border-gray-700 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div>
+          <h3 class="text-base font-bold text-white">Deploy Small Software</h3>
+          <p class="text-xs text-gray-400">Zero-DevOps instant deployment with auto-injected SQLite</p>
+        </div>
+        <button onclick="closeModal('newAppModal')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto space-y-4 pr-1">
+        <!-- Template Quick Selector -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Load From Standard Starter</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="loadTemplate('teampulse')" class="text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition">
+              <div class="font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-list-check text-indigo-400"></i> TeamPulse</div>
+              <div class="text-[10px] text-gray-400">Manager & Roster</div>
             </button>
-            <button type="button" onclick="loadTemplate('notes')" class="p-2.5 rounded-lg border border-gray-700 bg-gray-900/60 hover:border-indigo-500 text-left">
-              <div class="font-bold text-white">Markdown Notes</div>
-              <div class="text-[10px] text-gray-400">Team Wiki & Scratchpad</div>
+            <button onclick="loadTemplate('feedback')" class="text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition">
+              <div class="font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-comments text-amber-400"></i> Feedback API</div>
+              <div class="text-[10px] text-gray-400">Customer feedback</div>
             </button>
-            <button type="button" onclick="loadTemplate('dashboard')" class="p-2.5 rounded-lg border border-gray-700 bg-gray-900/60 hover:border-indigo-500 text-left">
-              <div class="font-bold text-white">Live Metrics Web</div>
-              <div class="text-[10px] text-gray-400">HTML5 + JS Dashboard</div>
+            <button onclick="loadTemplate('dashboard')" class="text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition">
+              <div class="font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-chart-line text-cyan-400"></i> KPI Dashboard</div>
+              <div class="text-[10px] text-gray-400">Live metrics view</div>
             </button>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1">App Name</label>
-            <input id="appNameInput" type="text" placeholder="e.g. Lead Collector API" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            <input id="appNameInput" type="text" placeholder="e.g. Team Progress Tracker" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-300 mb-1">URL Slug</label>
-            <input id="appSlugInput" type="text" placeholder="e.g. leads-api" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono">
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Live URL Slug</label>
+            <div class="flex items-center bg-gray-900 border border-gray-700 rounded-lg px-2 text-xs">
+              <span class="text-gray-500 font-mono">/live/</span>
+              <input id="appSlugInput" type="text" placeholder="tracker" class="w-full bg-transparent py-2 text-xs text-emerald-400 font-mono focus:outline-none">
+              <span class="text-gray-500 font-mono">/</span>
+            </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1">Runtime</label>
-            <select id="appRuntimeSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white">
-              <option value="python">Python 3.12 (FastAPI / Script)</option>
+            <select id="appRuntimeSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+              <option value="python">Python 3 (FastAPI + SQLite app.db)</option>
               <option value="static">Static Web (HTML / CSS / JS)</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1">Description</label>
-            <input id="appDescInput" type="text" placeholder="What does this small tool do?" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            <input id="appDescInput" type="text" placeholder="What does this tool do?" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
           </div>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="text-xs font-semibold text-gray-300">Source Code (main.py / index.html)</label>
-            <span class="text-[10px] text-emerald-400 font-mono">✓ app.db (SQLite) automatically injected</span>
+            <span class="text-[10px] text-emerald-400 font-mono">✓ Permanent app.db (SQLite) automatically injected</span>
           </div>
-          <textarea id="appCodeInput" rows="11" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-cyan-300 font-mono focus:outline-none focus:border-indigo-500" spellcheck="false"></textarea>
+          <textarea id="appCodeInput" rows="10" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-cyan-300 font-mono focus:outline-none focus:border-indigo-500" spellcheck="false"></textarea>
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-4 border-t border-gray-800">
+      <div class="flex justify-end gap-2 pt-3 border-t border-gray-800">
         <button onclick="closeModal('newAppModal')" class="px-4 py-2 text-xs font-semibold text-gray-400 hover:text-white">Cancel</button>
         <button onclick="deployNewApp()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5">
           <i class="fa-solid fa-play text-xs"></i> Deploy Instantly
@@ -215,90 +678,374 @@
     </div>
   </div>
 
-  <!-- JavaScript Client -->
+  <!-- Modal: Add Workspace Member -->
+  <div id="inviteMemberModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-sm w-full rounded-2xl p-6 border border-gray-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div>
+          <h3 class="text-base font-bold text-white">Add Teammate</h3>
+          <p class="text-xs text-gray-400">Give access to this workspace</p>
+        </div>
+        <button onclick="closeModal('inviteMemberModal')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Teammate Full Name</label>
+          <input id="inviteName" type="text" placeholder="e.g. Alex Miller" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Work Email</label>
+          <input id="inviteEmail" type="email" placeholder="alex@company.com" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Role</label>
+          <select id="inviteRole" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            <option value="collaborator">Collaborator (Can use & deploy apps)</option>
+            <option value="admin">Admin (Can manage members)</option>
+            <option value="viewer">Viewer (Read-only access)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="handleAddMember()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2.5 rounded-lg shadow-lg shadow-indigo-600/30 transition">
+          Add to Workspace
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create New Workspace -->
+  <div id="newWorkspaceModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass max-w-sm w-full rounded-2xl p-6 border border-gray-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div>
+          <h3 class="text-base font-bold text-white">New Workspace</h3>
+          <p class="text-xs text-gray-400">Create an isolated organization</p>
+        </div>
+        <button onclick="closeModal('newWorkspaceModal')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Workspace Name</label>
+          <input id="newWorkspaceInput" type="text" placeholder="e.g. Marketing Team" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="handleCreateWorkspace()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2.5 rounded-lg shadow-lg shadow-indigo-600/30 transition">
+          Create Workspace
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JavaScript Client Logic                                                   -->
+  <!-- ========================================================================= -->
   <script>
+    let currentUser = null;
+    let currentWorkspaces = [];
     let currentTeamId = null;
     let activeLogAppId = null;
 
     const TEMPLATES = {
+      teampulse: {
+        name: "TeamPulse: Progress & Distribution Tracker",
+        slug: "teampulse",
+        runtime: "python",
+        desc: "Full manager dashboard: real roster management, task assignments, progress tracking, and persistent SQLite storage.",
+        code: `import hashlib
+import json
+import os
+import sqlite3
+import secrets
+from datetime import datetime
+from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+from typing import Optional
+
+app = FastAPI(title="TeamPulse — Production Team Tracker")
+
+DB_FILE = "app.db"
+conn = sqlite3.connect(DB_FILE, check_same_thread=False)
+cursor = conn.cursor()
+
+# Clean Slate standard: real tables, zero dummy data
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member',
+    created_at TEXT
+)
+""")
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    created_at TEXT,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+)
+""")
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    assignee_id INTEGER,
+    priority TEXT DEFAULT 'Medium',
+    status TEXT DEFAULT 'To Do',
+    due_date TEXT DEFAULT '',
+    created_by INTEGER,
+    created_at TEXT,
+    FOREIGN KEY(assignee_id) REFERENCES users(id),
+    FOREIGN KEY(created_by) REFERENCES users(id)
+)
+""")
+conn.commit()
+
+def hash_pw(password: str) -> str:
+    return hashlib.sha256(("teampulse_salt_" + password).encode("utf-8")).hexdigest()
+
+class SetupRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class MemberRequest(BaseModel):
+    name: str
+    email: str
+    role: str = "member"
+
+class TaskRequest(BaseModel):
+    title: str
+    description: Optional[str] = ""
+    assignee_id: Optional[int] = None
+    priority: str = "Medium"
+    status: str = "To Do"
+    due_date: Optional[str] = ""
+
+def get_current_user(authorization: Optional[str] = Header(None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Authentication required")
+    token = authorization.split("Bearer ")[1].strip()
+    c = conn.cursor()
+    c.execute("SELECT u.id, u.name, u.email, u.role FROM users u JOIN sessions s ON u.id = s.user_id WHERE s.token = ?", (token,))
+    row = c.fetchone()
+    if not row:
+        raise HTTPException(401, "Invalid session")
+    return {"id": row[0], "name": row[1], "email": row[2], "role": row[3]}
+
+@app.get("/api/status")
+def status():
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM users")
+    user_count = c.fetchone()[0]
+    return {"initialized": user_count > 0, "cloud": "TeamDeploy Global Cloud"}
+
+@app.post("/api/setup")
+def setup_manager(req: SetupRequest):
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM users")
+    if c.fetchone()[0] > 0:
+        raise HTTPException(400, "App already initialized. Please sign in.")
+    now = datetime.now().isoformat()
+    c.execute("INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, ?, 'manager', ?)",
+              (req.name.strip(), req.email.strip().lower(), hash_pw(req.password), now))
+    manager_id = c.lastrowid
+    token = secrets.token_hex(24)
+    c.execute("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, manager_id, now))
+    conn.commit()
+    return {"token": token, "user": {"id": manager_id, "name": req.name, "email": req.email, "role": "manager"}}
+
+@app.post("/api/login")
+def login(req: LoginRequest):
+    c = conn.cursor()
+    c.execute("SELECT id, name, email, role, password_hash FROM users WHERE email = ?", (req.email.strip().lower(),))
+    row = c.fetchone()
+    if not row or row[4] != hash_pw(req.password):
+        raise HTTPException(401, "Invalid email or password")
+    token = secrets.token_hex(24)
+    now = datetime.now().isoformat()
+    c.execute("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, row[0], now))
+    conn.commit()
+    return {"token": token, "user": {"id": row[0], "name": row[1], "email": row[2], "role": row[3]}}
+
+@app.get("/api/dashboard")
+def dashboard(user: dict = Depends(get_current_user)):
+    c = conn.cursor()
+    c.execute("SELECT id, name, email, role FROM users")
+    members = [{"id": r[0], "name": r[1], "email": r[2], "role": r[3]} for r in c.fetchall()]
+    c.execute("""
+        SELECT t.id, t.title, t.description, t.assignee_id, u.name, t.priority, t.status, t.due_date, t.created_at
+        FROM tasks t LEFT JOIN users u ON t.assignee_id = u.id ORDER BY t.id DESC
+    """)
+    tasks = [{
+        "id": r[0], "title": r[1], "description": r[2], "assignee_id": r[3],
+        "assignee_name": r[4] or "Unassigned", "priority": r[5], "status": r[6],
+        "due_date": r[7], "created_at": r[8]
+    } for r in c.fetchall()]
+    total = len(tasks)
+    done = sum(1 for t in tasks if t["status"] == "Done")
+    in_prog = sum(1 for t in tasks if t["status"] == "In Progress")
+    todo = sum(1 for t in tasks if t["status"] == "To Do")
+    pct = round((done / total * 100) if total > 0 else 0)
+    return {"current_user": user, "members": members, "tasks": tasks, "metrics": {"total": total, "done": done, "in_progress": in_prog, "todo": todo, "completion_pct": pct}}
+
+@app.post("/api/members")
+def add_member(req: MemberRequest, user: dict = Depends(get_current_user)):
+    now = datetime.now().isoformat()
+    c = conn.cursor()
+    try:
+        c.execute("INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, '', ?, ?)",
+                  (req.name.strip(), req.email.strip().lower(), req.role, now))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        raise HTTPException(400, "A member with this email already exists.")
+    return {"success": True, "id": c.lastrowid}
+
+@app.post("/api/tasks")
+def create_task(req: TaskRequest, user: dict = Depends(get_current_user)):
+    now = datetime.now().isoformat()
+    c = conn.cursor()
+    c.execute("INSERT INTO tasks (title, description, assignee_id, priority, status, due_date, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+              (req.title.strip(), req.description, req.assignee_id, req.priority, req.status, req.due_date, user["id"], now))
+    conn.commit()
+    return {"success": True, "id": c.lastrowid}
+
+@app.patch("/api/tasks/{task_id}/status")
+def update_status(task_id: int, status: str, user: dict = Depends(get_current_user)):
+    c = conn.cursor()
+    c.execute("UPDATE tasks SET status = ? WHERE id = ?", (status, task_id))
+    conn.commit()
+    return {"success": True}
+
+@app.get("/", response_class=HTMLResponse)
+def index_page():
+    return """<!DOCTYPE html>
+<html>
+<head>
+    <title>TeamPulse — Team Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>body { background: #0b0f19; color: #f3f4f6; font-family: sans-serif; }</style>
+</head>
+<body class="p-8 max-w-5xl mx-auto space-y-6">
+    <div class="flex items-center justify-between pb-4 border-b border-gray-800">
+        <div>
+            <h1 class="text-2xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-bolt text-indigo-400"></i> TeamPulse</h1>
+            <p class="text-xs text-gray-400">Live Team Progress & Workload Distribution</p>
+        </div>
+        <div class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full font-mono">
+            SQLite app.db Active
+        </div>
+    </div>
+    <div id="content" class="bg-gray-900/60 p-6 rounded-2xl border border-gray-800 text-sm">
+        <p>Connecting to database...</p>
+    </div>
+    <script>
+        async function load() {
+            const res = await fetch('./api/status');
+            const data = await res.json();
+            const el = document.getElementById('content');
+            if (!data.initialized) {
+                el.innerHTML = `
+                    <div class="space-y-4 max-w-md mx-auto text-center py-6">
+                        <div class="w-12 h-12 bg-indigo-600/20 text-indigo-400 rounded-full flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-user-shield"></i></div>
+                        <h2 class="text-lg font-bold text-white">Manager Setup Required</h2>
+                        <p class="text-xs text-gray-400">Following the Clean Slate standard, this software contains zero dummy data. Enter your manager credentials to start your team tracker.</p>
+                        <input id="sName" placeholder="Full Name" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white">
+                        <input id="sEmail" placeholder="Work Email" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white">
+                        <input id="sPass" type="password" placeholder="Password" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white">
+                        <button onclick="doSetup()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-lg text-xs font-semibold">Initialize TeamPulse</button>
+                    </div>
+                `;
+            } else {
+                el.innerHTML = '<div class="text-center py-8"><p class="text-emerald-400 font-semibold mb-2">✓ TeamPulse Initialized & Ready</p><p class="text-xs text-gray-400">Database connection verified. Use API or open console to manage tasks.</p></div>';
+            }
+        }
+        async function doSetup() {
+            const name = document.getElementById('sName').value;
+            const email = document.getElementById('sEmail').value;
+            const password = document.getElementById('sPass').value;
+            const res = await fetch('./api/setup', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name, email, password})
+            });
+            if (res.ok) { alert('Manager initialized successfully!'); load(); }
+            else { alert('Setup failed'); }
+        }
+        load();
+    </script>
+</body>
+</html>"""
+`
+      },
       feedback: {
-        name: "Customer Feedback API",
+        name: "Customer Feedback API & Portal",
         slug: "feedback-api",
         runtime: "python",
-        desc: "Lightweight CRUD API storing customer feedback in built-in SQLite",
+        desc: "Lightweight CRUD API storing customer feedback and ratings in built-in SQLite.",
         code: `from fastapi import FastAPI
 import sqlite3
 
 app = FastAPI(title="Feedback API")
 conn = sqlite3.connect("app.db", check_same_thread=False)
-conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, comment TEXT)")
+conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, comment TEXT, rating INTEGER DEFAULT 5)")
 conn.commit()
 
 @app.get("/")
 def home():
-    return {"message": "Feedback Micro-API is live!", "cloud": "TeamDeploy (YC Edition)"}
+    return {"message": "Feedback Micro-API is live!", "cloud": "TeamDeploy Global Cloud"}
 
 @app.get("/items")
 def get_items():
     cur = conn.cursor()
-    cur.execute("SELECT id, user, comment FROM feedback")
-    return [{"id": r[0], "user": r[1], "comment": r[2]} for r in cur.fetchall()]
+    cur.execute("SELECT id, user, comment, rating FROM feedback")
+    return [{"id": r[0], "user": r[1], "comment": r[2], "rating": r[3]} for r in cur.fetchall()]
 
 @app.post("/items")
-def add_item(user: str, comment: str):
+def add_item(user: str, comment: str, rating: int = 5):
     cur = conn.cursor()
-    cur.execute("INSERT INTO feedback (user, comment) VALUES (?, ?)", (user, comment))
+    cur.execute("INSERT INTO feedback (user, comment, rating) VALUES (?, ?, ?)", (user, comment, rating))
     conn.commit()
     return {"status": "saved", "user": user, "comment": comment}
 `
       },
-      notes: {
-        name: "Team Quick Notes",
-        slug: "quick-notes",
-        runtime: "python",
-        desc: "Instant team scratchpad with SQLite storage",
-        code: `from fastapi import FastAPI
-import sqlite3
-
-app = FastAPI(title="Team Quick Notes")
-conn = sqlite3.connect("app.db", check_same_thread=False)
-conn.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT)")
-conn.commit()
-
-@app.get("/")
-def get_notes():
-    cur = conn.cursor()
-    cur.execute("SELECT id, title, content FROM notes")
-    return [{"id": r[0], "title": r[1], "content": r[2]} for r in cur.fetchall()]
-
-@app.post("/")
-def save_note(title: str, content: str):
-    cur = conn.cursor()
-    cur.execute("INSERT INTO notes (title, content) VALUES (?, ?)", (title, content))
-    conn.commit()
-    return {"success": True, "title": title}
-`
-      },
       dashboard: {
-        name: "Live Metrics View",
+        name: "Live Metrics & KPI View",
         slug: "metrics-view",
         runtime: "static",
-        desc: "Static HTML5 web dashboard for live status",
+        desc: "Static HTML5 web dashboard for real-time team status.",
         code: `<!DOCTYPE html>
 <html>
 <head>
   <title>Metrics View</title>
   <style>
     body { font-family: sans-serif; background: #0f172a; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-    .card { background: #1e293b; padding: 2rem; border-radius: 12px; border: 1px solid #334155; text-align: center; }
-    h1 { margin-top: 0; color: #38bdf8; }
-    .metric { font-size: 3rem; font-weight: bold; color: #4ade80; }
+    .card { background: #1e293b; padding: 2.5rem; border-radius: 16px; border: 1px solid #334155; text-align: center; }
+    h1 { margin-top: 0; color: #38bdf8; font-size: 1.5rem; }
+    .metric { font-size: 3.5rem; font-weight: bold; color: #4ade80; margin: 1rem 0; }
+    p { color: #94a3b8; font-size: 0.875rem; margin: 0; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Active Small Software</h1>
-    <div class="metric" id="counter">99.98%</div>
+    <h1>Team Milestone Progress</h1>
+    <div class="metric">100%</div>
     <p>Operating inside TeamDeploy Micro-Cloud</p>
   </div>
 </body>
@@ -306,11 +1053,15 @@ def save_note(title: str, content: str):
       }
     };
 
+    // Helper: Standard Fetch
     async function fetchApi(url, options = {}) {
-      const res = await fetch(url, {
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-        ...options
-      });
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      const token = localStorage.getItem('teamdeploy_token');
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const res = await fetch(url, { headers, ...options });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: res.statusText }));
         throw new Error(err.detail || 'Request failed');
@@ -318,26 +1069,143 @@ def save_note(title: str, content: str):
       return await res.json();
     }
 
-    async function loadWorkspaces() {
-      const teams = await fetchApi('/api/v1/teams');
+    // Auth: Check Session on Load
+    async function checkSession() {
+      try {
+        const data = await fetchApi('/api/v1/auth/me');
+        currentUser = data.user;
+        currentWorkspaces = data.workspaces || [];
+        showAuthenticatedUI();
+      } catch (e) {
+        showPublicUI();
+      }
+    }
+
+    function showPublicUI() {
+      currentUser = null;
+      document.getElementById('publicLanding').classList.remove('hidden');
+      document.getElementById('publicNav').classList.remove('hidden');
+      document.getElementById('publicAuthButtons').classList.remove('hidden');
+      document.getElementById('authNav').classList.add('hidden');
+      document.getElementById('authDashboard').classList.add('hidden');
+    }
+
+    function showAuthenticatedUI() {
+      document.getElementById('publicLanding').classList.add('hidden');
+      document.getElementById('publicNav').classList.add('hidden');
+      document.getElementById('publicAuthButtons').classList.add('hidden');
+      document.getElementById('authNav').classList.remove('hidden');
+      document.getElementById('authDashboard').classList.remove('hidden');
+
+      document.getElementById('userName').textContent = currentUser.display_name;
+      document.getElementById('userAvatar').textContent = currentUser.display_name.charAt(0).toUpperCase();
+
+      populateWorkspaces();
+    }
+
+    function populateWorkspaces() {
       const select = document.getElementById('teamSelector');
       select.innerHTML = '';
-      teams.forEach(t => {
+      currentWorkspaces.forEach(w => {
         const opt = document.createElement('option');
-        opt.value = t.id;
-        opt.textContent = t.name;
+        opt.value = w.id;
+        opt.textContent = w.name;
         select.appendChild(opt);
       });
-      if (teams.length > 0) {
-        currentTeamId = teams[0].id;
+
+      if (currentWorkspaces.length > 0) {
+        if (!currentTeamId || !currentWorkspaces.some(w => w.id === currentTeamId)) {
+          currentTeamId = currentWorkspaces[0].id;
+        }
         select.value = currentTeamId;
+        const current = currentWorkspaces.find(w => w.id === currentTeamId);
+        document.getElementById('activeWorkspaceName').textContent = current ? current.name : 'Workspace';
+        loadApps();
+        loadTeamMembers();
       }
-      await loadApps();
     }
 
     function switchTeam() {
       currentTeamId = document.getElementById('teamSelector').value;
+      const current = currentWorkspaces.find(w => w.id === currentTeamId);
+      document.getElementById('activeWorkspaceName').textContent = current ? current.name : 'Workspace';
       loadApps();
+      loadTeamMembers();
+    }
+
+    async function handleSignup() {
+      const full_name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const password = document.getElementById('signupPassword').value;
+      const workspace_name = document.getElementById('signupWorkspace').value.trim();
+
+      if (!full_name || !email || !password || !workspace_name) {
+        alert('Please fill out all fields.');
+        return;
+      }
+
+      try {
+        const res = await fetchApi('/api/v1/auth/signup', {
+          method: 'POST',
+          body: JSON.stringify({ full_name, email, password, workspace_name })
+        });
+        localStorage.setItem('teamdeploy_token', res.token);
+        currentUser = res.user;
+        currentWorkspaces = res.workspaces;
+        closeModal('signupModal');
+        showAuthenticatedUI();
+      } catch (err) {
+        alert('Sign Up Error: ' + err.message);
+      }
+    }
+
+    async function handleLogin() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!email || !password) {
+        alert('Please enter your email and password.');
+        return;
+      }
+
+      try {
+        const res = await fetchApi('/api/v1/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+        localStorage.setItem('teamdeploy_token', res.token);
+        currentUser = res.user;
+        currentWorkspaces = res.workspaces;
+        closeModal('loginModal');
+        showAuthenticatedUI();
+      } catch (err) {
+        alert('Login Error: ' + err.message);
+      }
+    }
+
+    async function logout() {
+      try {
+        await fetchApi('/api/v1/auth/logout', { method: 'POST' });
+      } catch (e) {}
+      localStorage.removeItem('teamdeploy_token');
+      showPublicUI();
+    }
+
+    async function handleCreateWorkspace() {
+      const name = document.getElementById('newWorkspaceInput').value.trim();
+      if (!name) return;
+      try {
+        const newTeam = await fetchApi('/api/v1/teams', {
+          method: 'POST',
+          body: JSON.stringify({ name })
+        });
+        currentWorkspaces.unshift(newTeam);
+        currentTeamId = newTeam.id;
+        closeModal('newWorkspaceModal');
+        populateWorkspaces();
+      } catch (e) {
+        alert('Error creating workspace: ' + e.message);
+      }
     }
 
     async function loadApps() {
@@ -348,58 +1216,76 @@ def save_note(title: str, content: str):
         document.getElementById('statTotalApps').textContent = apps.length;
         document.getElementById('statRunningApps').textContent = apps.filter(a => a.status === 'running').length;
         document.getElementById('statDatabases').textContent = apps.filter(a => a.runtime === 'python').length;
-      } catch (err) {
-        console.error('Error fetching apps:', err);
+      } catch (e) {
+        console.error('Failed to load apps:', e);
       }
     }
 
     function renderApps(apps) {
-      const container = document.getElementById('appsList');
+      const grid = document.getElementById('appsGrid');
       if (apps.length === 0) {
-        container.innerHTML = `
-          <div class="col-span-full text-center py-12 text-gray-500 text-sm glass rounded-2xl">
-            <i class="fa-solid fa-cube text-4xl mb-3 block text-gray-600"></i>
-            No small software deployed yet. Click "Deploy Small Software" to launch your first app.
-          </div>`;
+        grid.innerHTML = `
+          <div class="col-span-full py-12 text-center glass rounded-2xl border border-gray-800 space-y-3">
+            <div class="w-12 h-12 rounded-xl bg-indigo-600/10 text-indigo-400 flex items-center justify-center mx-auto text-xl">
+              <i class="fa-solid fa-code"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">No Small Software Deployed Yet</h3>
+            <p class="text-xs text-gray-400 max-w-md mx-auto">This workspace adheres to the Clean Slate Standard. There is no fake dummy data. Deploy your first tool in seconds!</p>
+            <div class="pt-2">
+              <button onclick="quickDeploy('teampulse')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-lg shadow-indigo-600/30">
+                + Deploy TeamPulse Tracker
+              </button>
+            </div>
+          </div>
+        `;
         return;
       }
 
-      container.innerHTML = apps.map(app => {
+      grid.innerHTML = apps.map(app => {
         const isRunning = app.status === 'running';
-        const fullLiveUrl = `${window.location.origin}${app.live_url}`;
         return `
-          <div class="glass rounded-2xl p-5 border border-gray-800 flex flex-col justify-between card-hover">
-            <div>
-              <div class="flex items-center justify-between mb-2">
+          <div class="glass-card rounded-2xl p-5 border border-gray-800 flex flex-col justify-between card-hover space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  <span class="w-2.5 h-2.5 rounded-full ${isRunning ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500'}"></span>
-                  <h4 class="font-bold text-white text-base">${app.name}</h4>
+                  <div class="w-8 h-8 rounded-lg ${app.runtime === 'python' ? 'bg-indigo-600/20 text-indigo-400' : 'bg-cyan-600/20 text-cyan-400'} flex items-center justify-center text-sm">
+                    <i class="${app.runtime === 'python' ? 'fa-brands fa-python' : 'fa-solid fa-code'}"></i>
+                  </div>
+                  <div>
+                    <h4 class="text-sm font-bold text-white tracking-tight">${app.name}</h4>
+                    <span class="text-[10px] text-gray-500 font-mono">/live/${app.slug}/</span>
+                  </div>
                 </div>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded uppercase font-bold ${isRunning ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-gray-800 text-gray-400'}">
-                  ${app.status}
+
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                  isRunning 
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
+                    : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                }">
+                  <span class="w-1.5 h-1.5 rounded-full ${isRunning ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span>
+                  ${isRunning ? 'Running' : 'Sleeping (Scale-0)'}
                 </span>
               </div>
-              
-              <p class="text-xs text-gray-400 line-clamp-2 mb-3">${app.description || 'Custom purpose-built small software.'}</p>
 
-              <!-- Google-Doc Style Live URL -->
-              <div class="bg-gray-950/80 p-2.5 rounded-lg border border-gray-800/80 mb-4 flex items-center justify-between text-xs font-mono">
-                <a href="${app.live_url}" target="_blank" class="text-indigo-400 hover:text-indigo-300 truncate mr-2 flex items-center gap-1.5">
-                  <i class="fa-solid fa-link text-[10px]"></i>
-                  <span class="truncate">${app.slug}</span>
-                </a>
-                <button onclick="copyToClipboard('${fullLiveUrl}')" title="Copy shareable link" class="text-gray-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-gray-800 transition">
-                  <i class="fa-regular fa-copy text-xs"></i>
-                </button>
+              <p class="text-xs text-gray-400 line-clamp-2 leading-relaxed">
+                ${app.description || 'Custom small software process.'}
+              </p>
+
+              <div class="flex items-center gap-2 text-[10px] text-gray-500 font-mono">
+                <span>Port: ${app.port || 'Auto-wake'}</span>
+                <span>•</span>
+                <span class="text-indigo-400"><i class="fa-solid fa-database text-[9px]"></i> app.db</span>
               </div>
             </div>
 
-            <!-- Action Controls -->
             <div class="pt-3 border-t border-gray-800/80 flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1">
+                <button onclick="copyToClipboard(window.location.origin + '${app.live_url}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1.5 rounded-lg border border-gray-700 transition" title="Copy Google-Doc Style Live Link">
+                  <i class="fa-solid fa-link"></i>
+                </button>
                 ${isRunning 
                   ? `<button onclick="stopApp('${app.id}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-400 px-2.5 py-1.5 rounded-lg border border-gray-700 transition" title="Stop Process"><i class="fa-solid fa-stop"></i></button>`
-                  : `<button onclick="startApp('${app.id}')" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-lg transition" title="Wake / Start Process"><i class="fa-solid fa-play"></i></button>`
+                  : `<button onclick="startApp('${app.id}')" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-lg transition" title="Wake Process"><i class="fa-solid fa-play"></i></button>`
                 }
                 <button onclick="openLogs('${app.id}', '${app.name}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1.5 rounded-lg border border-gray-700 transition" title="View Process Logs">
                   <i class="fa-solid fa-terminal"></i>
@@ -419,6 +1305,81 @@ def save_note(title: str, content: str):
       }).join('');
     }
 
+    async function loadTeamMembers() {
+      if (!currentTeamId) return;
+      try {
+        const members = await fetchApi(`/api/v1/teams/${currentTeamId}/members`);
+        const tbody = document.getElementById('teamMembersList');
+        if (members.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-gray-500">No members found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = members.map(m => `
+          <tr class="hover:bg-gray-800/30 transition">
+            <td class="px-4 py-3 font-medium text-white flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-indigo-600/30 text-indigo-300 flex items-center justify-center text-[10px] font-bold">
+                ${m.display_name.charAt(0).toUpperCase()}
+              </div>
+              <span>${m.display_name}</span>
+            </td>
+            <td class="px-4 py-3 text-gray-400 font-mono">${m.email}</td>
+            <td class="px-4 py-3">
+              <span class="px-2 py-0.5 rounded text-[10px] font-medium ${m.role === 'owner' ? 'bg-purple-500/20 text-purple-300' : 'bg-gray-800 text-gray-300'}">
+                ${m.role.toUpperCase()}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-gray-500">${new Date(m.created_at).toLocaleDateString()}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        console.error('Failed to load team members:', e);
+      }
+    }
+
+    async function handleAddMember() {
+      const name = document.getElementById('inviteName').value.trim();
+      const email = document.getElementById('inviteEmail').value.trim();
+      const role = document.getElementById('inviteRole').value;
+
+      if (!name || !email) {
+        alert('Please provide member name and email.');
+        return;
+      }
+
+      try {
+        await fetchApi(`/api/v1/teams/${currentTeamId}/members`, {
+          method: 'POST',
+          body: JSON.stringify({ display_name: name, email, role })
+        });
+        closeModal('inviteMemberModal');
+        loadTeamMembers();
+      } catch (e) {
+        alert('Error adding teammate: ' + e.message);
+      }
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabAppsContent').classList.add('hidden');
+      document.getElementById('tabTeamContent').classList.add('hidden');
+      document.getElementById('tabGuideContent').classList.add('hidden');
+
+      document.getElementById('tabBtnApps').className = 'pb-3 text-gray-400 hover:text-white transition flex items-center gap-2';
+      document.getElementById('tabBtnTeam').className = 'pb-3 text-gray-400 hover:text-white transition flex items-center gap-2';
+      document.getElementById('tabBtnGuide').className = 'pb-3 text-gray-400 hover:text-white transition flex items-center gap-2';
+
+      if (tab === 'apps') {
+        document.getElementById('tabAppsContent').classList.remove('hidden');
+        document.getElementById('tabBtnApps').className = 'pb-3 text-indigo-400 tab-active transition flex items-center gap-2';
+      } else if (tab === 'team') {
+        document.getElementById('tabTeamContent').classList.remove('hidden');
+        document.getElementById('tabBtnTeam').className = 'pb-3 text-indigo-400 tab-active transition flex items-center gap-2';
+        loadTeamMembers();
+      } else if (tab === 'guide') {
+        document.getElementById('tabGuideContent').classList.remove('hidden');
+        document.getElementById('tabBtnGuide').className = 'pb-3 text-indigo-400 tab-active transition flex items-center gap-2';
+      }
+    }
+
     function loadTemplate(key) {
       const t = TEMPLATES[key];
       if (!t) return;
@@ -429,7 +1390,11 @@ def save_note(title: str, content: str):
       document.getElementById('appCodeInput').value = t.code;
     }
 
-    function quickDeployTemplate(key) {
+    function quickDeploy(key) {
+      if (!currentUser) {
+        openModal('signupModal');
+        return;
+      }
       loadTemplate(key);
       openModal('newAppModal');
     }
@@ -483,7 +1448,7 @@ def save_note(title: str, content: str):
     async function deleteApp(appId) {
       if (!confirm('Are you sure you want to delete this small software?')) return;
       try {
-        await fetch(`/api/v1/apps/${appId}`, { method: 'DELETE' });
+        await fetchApi(`/api/v1/apps/${appId}`, { method: 'DELETE' });
         await loadApps();
       } catch (e) { alert(e.message); }
     }
@@ -508,19 +1473,19 @@ def save_note(title: str, content: str):
 
     function copyToClipboard(text) {
       navigator.clipboard.writeText(text).then(() => {
-        alert('Google-Doc style share link copied: ' + text);
+        alert('Google-Doc style share link copied to clipboard:\n' + text);
       });
     }
 
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-    // Set default template in modal
-    loadTemplate('feedback');
-
-    // Init & periodic refresh
-    loadWorkspaces();
-    setInterval(loadApps, 4000);
+    // Init
+    loadTemplate('teampulse');
+    checkSession();
+    setInterval(() => {
+      if (currentUser) loadApps();
+    }, 4000);
   </script>
 </body>
 </html>

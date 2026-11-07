@@ -20,7 +20,52 @@ class TeamResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
+    slug: str | None = None
+    plan: str | None = "free"
     created_at: datetime
+
+
+class SignUpRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=3, max_length=320)
+    password: str = Field(..., min_length=6, max_length=128)
+    workspace_name: str = Field(..., min_length=2, max_length=120)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=320)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    email: str
+    display_name: str
+    created_at: datetime
+
+
+class TeamMemberResponse(BaseModel):
+    id: uuid.UUID
+    team_id: uuid.UUID
+    user_id: uuid.UUID
+    email: str
+    display_name: str
+    role: str
+    created_at: datetime
+
+
+class InviteMemberRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=320)
+    display_name: str = Field(..., min_length=1, max_length=120)
+    role: RoleEnum = RoleEnum.collaborator
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserResponse
+    workspaces: list[TeamResponse]
+
 
 
 class ProjectCreate(BaseModel):
