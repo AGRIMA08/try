@@ -5,3 +5,5 @@ __pycache__/
 apps_storage/
 *.py[cod]
 *.db
+*.db
+apps_storage/
