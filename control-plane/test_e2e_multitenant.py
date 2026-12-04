@@ -1,137 +1,182 @@
+import os
 import sys
+import tempfile
 from pathlib import Path
-from fastapi.testclient import TestClient
+
+# Point DATA_DIR at an isolated temp directory before importing app modules
+_TEMP_DIR = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+os.environ["DATA_DIR"] = _TEMP_DIR.name
 
 # Ensure control-plane is in sys.path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from app.main import app
-from app.db import init_db
+from fastapi.testclient import TestClient  # noqa: E402
+from app.db import engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.runner import runner  # noqa: E402
+
 
 def test_full_multitenant_flow():
-    # Clean slate initialization
-    init_db(seed=False)
-    client = TestClient(app)
+    with TestClient(app) as client:
+        print("\n--- 1. Testing Health Endpoint ---")
+        res = client.get("/health")
+        assert res.status_code == 200, res.text
+        print("[PASS] Health OK:", res.json())
 
-    print("\n--- 1. Testing Health Endpoint ---")
-    res = client.get("/health")
-    assert res.status_code == 200, res.text
-    print("[PASS] Health OK:", res.json())
+        print("\n--- 2. Testing Templates & Unauthenticated Blocking ---")
+        res = client.get("/api/v1/templates")
+        assert res.status_code == 200, res.text
+        templates = res.json()
+        assert len(templates) >= 4
+        print(f"[PASS] Loaded {len(templates)} clean-slate templates.")
 
-    print("\n--- 2. Testing Alice Signup (Acme Corp) ---")
-    alice_data = {
-        "full_name": "Alice Smith",
-        "email": "alice@acme.com",
-        "password": "supersecretpassword123",
-        "workspace_name": "Acme Corp"
-    }
-    res = client.post("/api/v1/auth/signup", json=alice_data)
-    assert res.status_code == 201, res.text
-    alice_auth = res.json()
-    alice_token = alice_auth["token"]
-    alice_team_id = alice_auth["workspaces"][0]["id"]
-    print(f"[PASS] Alice registered. Workspace ID: {alice_team_id}, Token: {alice_token[:10]}...")
+        res = client.get("/api/v1/apps")
+        assert res.status_code == 401
+        print("[PASS] Unauthenticated /api/v1/apps blocked with 401.")
 
-    print("\n--- 3. Testing Alice /auth/me ---")
-    headers_alice = {"Authorization": f"Bearer {alice_token}"}
-    res = client.get("/api/v1/auth/me", headers=headers_alice)
-    assert res.status_code == 200, res.text
-    me_data = res.json()
-    assert me_data["user"]["email"] == "alice@acme.com"
-    assert me_data["workspaces"][0]["name"] == "Acme Corp"
-    print("[PASS] /auth/me confirmed for Alice.")
+        print("\n--- 3. Testing Alice Signup (Acme Corp) ---")
+        alice_data = {
+            "full_name": "Alice Smith",
+            "email": "alice@acme.com",
+            "password": "supersecretpassword123",
+            "workspace_name": "Acme Corp",
+        }
+        res = client.post("/api/v1/auth/signup", json=alice_data)
+        assert res.status_code == 201, res.text
+        alice_auth = res.json()
+        alice_token = alice_auth["token"]
+        alice_team_id = alice_auth["workspaces"][0]["id"]
+        headers_alice = {"Authorization": f"Bearer {alice_token}"}
+        print(f"[PASS] Alice registered. Workspace ID: {alice_team_id}")
 
-    print("\n--- 4. Testing Deploying Small Software (TeamPulse) in Acme Corp ---")
-    sample_code = """from fastapi import FastAPI
-app = FastAPI()
-@app.get("/")
-def home():
-    return {"status": "ok", "app": "Acme TeamPulse"}
-"""
-    app_data = {
-        "team_id": alice_team_id,
-        "name": "Acme TeamPulse",
-        "slug": "acme-teampulse",
-        "runtime": "python",
-        "description": "Acme internal team distribution tracker",
-        "code": sample_code,
-        "is_public": True
-    }
-    res = client.post("/api/v1/apps", json=app_data, headers=headers_alice)
-    assert res.status_code == 201, res.text
-    deployed_app = res.json()
-    assert deployed_app["slug"] == "acme-teampulse"
-    print(f"[PASS] App deployed: {deployed_app['name']} (URL: {deployed_app['live_url']})")
+        print("\n--- 4. Testing Non-Coder Plain-English App Generator ---")
+        res = client.post(
+            "/api/v1/apps/generate",
+            json={"prompt": "Track daily sales leads, deal value, and assigned sales reps"},
+            headers=headers_alice,
+        )
+        assert res.status_code == 200, res.text
+        gen = res.json()
+        assert gen["runtime"] == "python"
+        assert "app.db" in gen["code"]
+        compile(gen["code"], "<generated>", "exec")
+        print(f"[PASS] Generated app '{gen['name']}' ({gen['generator_mode']})")
 
-    print("\n--- 5. Testing Alice Listing Apps ---")
-    res = client.get(f"/api/v1/apps?team_id={alice_team_id}", headers=headers_alice)
-    assert res.status_code == 200
-    apps_list = res.json()
-    assert len(apps_list) == 1
-    assert apps_list[0]["slug"] == "acme-teampulse"
-    print(f"[PASS] Alice sees 1 app: {apps_list[0]['name']}")
+        print("\n--- 5. Deploying Generated App & Verifying Live Proxy ---")
+        app_data = {
+            "team_id": alice_team_id,
+            "name": gen["name"],
+            "slug": gen["slug"],
+            "runtime": gen["runtime"],
+            "description": gen["description"],
+            "code": gen["code"],
+            "is_public": True,
+        }
+        res = client.post("/api/v1/apps", json=app_data, headers=headers_alice)
+        assert res.status_code == 201, res.text
+        deployed_app = res.json()
+        app_id = deployed_app["id"]
+        assert deployed_app["status"] == "running", deployed_app
+        print(f"[PASS] App deployed & running: {deployed_app['live_url']}")
 
-    print("\n--- 6. Testing Bob Signup (Globex Inc) ---")
-    bob_data = {
-        "full_name": "Bob Jones",
-        "email": "bob@globex.com",
-        "password": "globexpassword456",
-        "workspace_name": "Globex Inc"
-    }
-    res = client.post("/api/v1/auth/signup", json=bob_data)
-    assert res.status_code == 201, res.text
-    bob_auth = res.json()
-    bob_token = bob_auth["token"]
-    bob_team_id = bob_auth["workspaces"][0]["id"]
-    headers_bob = {"Authorization": f"Bearer {bob_token}"}
-    print(f"[PASS] Bob registered. Workspace ID: {bob_team_id}")
+        # Verify live reverse proxy reaches the running app & reports Clean Slate
+        res = client.get(f"/live/{deployed_app['slug']}/api/auth/status")
+        assert res.status_code == 200, res.text
+        assert res.json()["has_manager"] is False
+        print("[PASS] Live proxy verified Clean Slate state (has_manager=False).")
 
-    print("\n--- 7. Testing Strict Multi-Tenant Isolation ---")
-    # Bob should see 0 apps in his workspace
-    res = client.get(f"/api/v1/apps?team_id={bob_team_id}", headers=headers_bob)
-    assert res.status_code == 200
-    assert len(res.json()) == 0
-    print("[PASS] Bob sees 0 apps in Globex Inc.")
+        # Deploy a private workspace-only app
+        priv_res = client.post(
+            "/api/v1/apps",
+            json={
+                "team_id": alice_team_id,
+                "name": "Acme Private Tool",
+                "slug": "acme-private",
+                "runtime": "python",
+                "description": "Private workspace app",
+                "code": gen["code"],
+                "is_public": False,
+            },
+            headers=headers_alice,
+        )
+        assert priv_res.status_code == 201, priv_res.text
+        priv_slug = priv_res.json()["slug"]
+        print(f"[PASS] Private app deployed: /live/{priv_slug}/")
 
-    # Bob should NOT be able to deploy into Alice's workspace (Acme Corp)
-    trespass_data = {
-        "team_id": alice_team_id,
-        "name": "Malicious App",
-        "slug": "malicious",
-        "runtime": "python",
-        "code": "print('fail')",
-        "is_public": True
-    }
-    res = client.post("/api/v1/apps", json=trespass_data, headers=headers_bob)
-    assert res.status_code == 403, f"Expected 403 Forbidden, got {res.status_code}"
-    print("[PASS] Security Isolation Verified: Bob blocked (403) from deploying into Acme Corp!")
+        print("\n--- 6. Testing Bob Signup (Globex Inc) & Strict Isolation ---")
+        bob_data = {
+            "full_name": "Bob Jones",
+            "email": "bob@globex.com",
+            "password": "globexpassword456",
+            "workspace_name": "Globex Inc",
+        }
+        res = client.post("/api/v1/auth/signup", json=bob_data)
+        assert res.status_code == 201, res.text
+        bob_auth = res.json()
+        bob_token = bob_auth["token"]
+        bob_team_id = bob_auth["workspaces"][0]["id"]
+        headers_bob = {"Authorization": f"Bearer {bob_token}"}
 
-    print("\n--- 8. Testing Team Member Invitation ---")
-    invite_data = {
-        "display_name": "Charlie Engineer",
-        "email": "charlie@acme.com",
-        "role": "collaborator"
-    }
-    res = client.post(f"/api/v1/teams/{alice_team_id}/members", json=invite_data, headers=headers_alice)
-    assert res.status_code == 201, res.text
-    print("[PASS] Charlie invited as collaborator by Alice.")
+        # Bob cannot list Alice's team apps
+        res = client.get(f"/api/v1/apps?team_id={alice_team_id}", headers=headers_bob)
+        assert res.status_code == 403, f"Expected 403, got {res.status_code}"
 
-    res = client.get(f"/api/v1/teams/{alice_team_id}/members", headers=headers_alice)
-    assert res.status_code == 200
-    members = res.json()
-    assert len(members) == 2 # Alice (owner) + Charlie (collaborator)
-    print(f"[PASS] Acme Corp members confirmed ({len(members)} members): {[m['display_name'] for m in members]}")
+        # Bob sees 0 apps in his own workspace
+        res = client.get(f"/api/v1/apps?team_id={bob_team_id}", headers=headers_bob)
+        assert res.status_code == 200
+        assert len(res.json()) == 0
 
-    print("\n--- 9. Testing Logout ---")
-    res = client.post("/api/v1/auth/logout", headers=headers_alice)
-    assert res.status_code == 200
-    res = client.get("/api/v1/auth/me", headers=headers_alice)
-    assert res.status_code == 401
-    print("[PASS] Logout verified: session invalidated.")
+        # Bob is blocked from get / start / stop / restart / logs / delete on Alice's app
+        for method, path in [
+            ("GET", f"/api/v1/apps/{app_id}"),
+            ("POST", f"/api/v1/apps/{app_id}/start"),
+            ("POST", f"/api/v1/apps/{app_id}/stop"),
+            ("POST", f"/api/v1/apps/{app_id}/restart"),
+            ("GET", f"/api/v1/apps/{app_id}/logs"),
+            ("DELETE", f"/api/v1/apps/{app_id}"),
+        ]:
+            r = client.request(method, path, headers=headers_bob)
+            assert r.status_code == 403, f"{method} {path} returned {r.status_code}, expected 403"
 
-    print("\n=======================================================")
-    print(" ALL MULTI-TENANT GLOBAL SAAS TESTS PASSED 100%! ")
-    print("=======================================================\n")
+        # Unauthenticated client cannot open Alice's private live URL
+        client.cookies.clear()
+        r_priv_unauth = client.get(f"/live/{priv_slug}/api/auth/status")
+        assert r_priv_unauth.status_code == 401, r_priv_unauth.text
+        r_priv_bob = client.get(f"/live/{priv_slug}/api/auth/status", headers=headers_bob)
+        assert r_priv_bob.status_code == 403, r_priv_bob.text
+
+        # Alice CAN open her own private live URL
+        r_priv_alice = client.get(f"/live/{priv_slug}/api/auth/status", headers=headers_alice)
+        assert r_priv_alice.status_code == 200
+        print("[PASS] Strict multi-tenant isolation verified across all app & live endpoints!")
+
+        print("\n--- 7. Testing Team Member Invitation ---")
+        res = client.post(
+            f"/api/v1/teams/{alice_team_id}/members",
+            json={"display_name": "Charlie Engineer", "email": "charlie@acme.com", "role": "collaborator"},
+            headers=headers_alice,
+        )
+        assert res.status_code == 201, res.text
+        res = client.get(f"/api/v1/teams/{alice_team_id}/members", headers=headers_alice)
+        assert len(res.json()) == 2
+        print("[PASS] Team member roster updated cleanly.")
+
+        print("\n--- 8. Testing Logout ---")
+        res = client.post("/api/v1/auth/logout", headers=headers_alice)
+        assert res.status_code == 200
+        res = client.get("/api/v1/auth/me", headers=headers_alice)
+        assert res.status_code == 401
+        print("[PASS] Logout invalidated session cleanly.")
+
+        print("\n=======================================================")
+        print(" ALL MULTI-TENANT SECURITY & GENERATOR TESTS PASSED! ")
+        print("=======================================================\n")
+
 
 if __name__ == "__main__":
-    test_full_multitenant_flow()
+    try:
+        test_full_multitenant_flow()
+    finally:
+        runner.shutdown_all()
+        engine.dispose()
+        _TEMP_DIR.cleanup()

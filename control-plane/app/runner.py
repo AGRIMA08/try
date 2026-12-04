@@ -10,12 +10,19 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from uuid import UUID
 
-STORAGE_DIR = Path(__file__).parent.parent / "apps_storage"
-STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+from app.config import settings
 
-# Find the python executable from .venv or current interpreter
-VENV_PYTHON = Path(__file__).parent.parent / ".venv" / "Scripts" / "python.exe"
-PYTHON_EXE = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
+STORAGE_DIR = settings().resolved_storage_dir()
+
+# Find the python executable from .venv (Windows or Linux) or current interpreter
+_WIN_VENV = Path(__file__).parent.parent / ".venv" / "Scripts" / "python.exe"
+_NIX_VENV = Path(__file__).parent.parent / ".venv" / "bin" / "python"
+if _WIN_VENV.exists():
+    PYTHON_EXE = str(_WIN_VENV)
+elif _NIX_VENV.exists():
+    PYTHON_EXE = str(_NIX_VENV)
+else:
+    PYTHON_EXE = sys.executable
 
 
 class AppProcess:

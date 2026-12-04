@@ -179,3 +179,26 @@ class AppLogsResponse(BaseModel):
     app_id: uuid.UUID
     logs: list[str]
 
+
+class GenerateAppRequest(BaseModel):
+    prompt: str = Field(..., min_length=3, max_length=2000)
+    app_name: str | None = Field(None, max_length=120)
+
+
+class GeneratedAppResponse(BaseModel):
+    name: str
+    slug: str
+    runtime: str
+    description: str
+    code: str
+    generator_mode: str
+
+
+class TemplateInfo(BaseModel):
+    key: str
+    name: str
+    slug: str
+    runtime: str
+    description: str
+    code: str
+

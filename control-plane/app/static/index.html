@@ -364,24 +364,40 @@
   <!-- ========================================================================= -->
   <main id="authDashboard" class="hidden flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-8">
 
-    <!-- Workspace Banner -->
-    <div class="glass rounded-2xl p-6 border border-gray-800 bg-gradient-to-r from-indigo-950/40 via-gray-900/60 to-purple-950/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <h2 id="activeWorkspaceName" class="text-xl font-bold text-white">Workspace</h2>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">Free Plan</span>
+    <!-- Workspace Banner + Plain-English Builder -->
+    <div class="glass rounded-2xl p-6 border border-gray-800 bg-gradient-to-r from-indigo-950/40 via-gray-900/60 to-purple-950/40 space-y-5">
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="activeWorkspaceName" class="text-xl font-bold text-white">Workspace</h2>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">Free Plan</span>
+          </div>
+          <p class="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed">
+            Describe a workflow in plain English or pick a starter below. Every app launches with clean-slate auth, team roster management, and an isolated SQLite <code class="text-indigo-300">app.db</code>.
+          </p>
         </div>
-        <p class="text-xs text-gray-300 mt-1 max-w-2xl leading-relaxed">
-          Google-Doc style live tools running in your cloud. Every tool has an isolated SQLite database and scale-to-zero wake-up.
-        </p>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="quickDeploy('teampulse')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check text-indigo-400"></i> + TeamPulse
+          </button>
+          <button onclick="quickDeploy('leads')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-funnel-dollar text-emerald-400"></i> + Sales Pipeline
+          </button>
+          <button onclick="quickDeploy('feedback')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-comments text-amber-400"></i> + Feedback Hub
+          </button>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button onclick="quickDeploy('teampulse')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-list-check text-indigo-400"></i> + TeamPulse Tracker
-        </button>
-        <button onclick="quickDeploy('feedback')" class="text-xs bg-gray-800/90 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg border border-gray-700 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-comments text-amber-400"></i> + Feedback API
+      <!-- 1-Line Non-Coder Builder -->
+      <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/5">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-wand-magic-sparkles text-indigo-400 absolute left-3.5 top-3 text-xs"></i>
+          <input id="quickPromptInput" type="text" placeholder="Describe the tool your team needs (e.g. 'Track daily sales leads, deal value, and assigned sales reps')" class="w-full bg-gray-950/90 border border-gray-700/80 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+        </div>
+        <button onclick="buildFromDashboardPrompt()" id="quickBuildBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2 whitespace-nowrap">
+          <i class="fa-solid fa-bolt"></i> Build & Launch App
         </button>
       </div>
     </div>
@@ -584,29 +600,29 @@
     <div class="glass max-w-2xl w-full rounded-2xl p-6 border border-gray-700 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between pb-3 border-b border-gray-800">
         <div>
-          <h3 class="text-base font-bold text-white">Deploy Small Software</h3>
-          <p class="text-xs text-gray-400">Zero-DevOps instant deployment with auto-injected SQLite</p>
+          <h3 class="text-base font-bold text-white">Create & Deploy Small Software</h3>
+          <p class="text-xs text-gray-400">Describe what you want in plain English or pick a template — no coding needed</p>
         </div>
         <button onclick="closeModal('newAppModal')" class="text-gray-400 hover:text-white">✕</button>
       </div>
 
       <div class="flex-1 overflow-y-auto space-y-4 pr-1">
+        <!-- Non-Coder Prompt Generator -->
+        <div class="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-2">
+          <label class="block text-xs font-bold text-indigo-300"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Describe What Your Team Needs</label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="modalPromptInput" type="text" placeholder="e.g. Track vendor invoices, amounts, approval status, and team owners" class="flex-1 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            <button onclick="generateInModal()" type="button" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition whitespace-nowrap">
+              Generate App
+            </button>
+          </div>
+        </div>
+
         <!-- Template Quick Selector -->
         <div>
-          <label class="block text-xs font-semibold text-gray-300 mb-1">Load From Standard Starter</label>
-          <div class="grid grid-cols-3 gap-2">
-            <button onclick="loadTemplate('teampulse')" class="text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition">
-              <div class="font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-list-check text-indigo-400"></i> TeamPulse</div>
-              <div class="text-[10px] text-gray-400">Manager & Roster</div>
-            </button>
-            <button onclick="loadTemplate('feedback')" class="text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition">
-              <div class="font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-comments text-amber-400"></i> Feedback API</div>
-              <div class="text-[10px] text-gray-400">Customer feedback</div>
-            </button>
-            <button onclick="loadTemplate('dashboard')" class="text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition">
-              <div class="font-bold text-white flex items-center gap-1.5"><i class="fa-solid fa-chart-line text-cyan-400"></i> KPI Dashboard</div>
-              <div class="text-[10px] text-gray-400">Live metrics view</div>
-            </button>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Or Load a Clean-Slate Starter</label>
+          <div id="templateButtons" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <!-- Populated from /api/v1/templates -->
           </div>
         </div>
 
@@ -616,7 +632,7 @@
             <input id="appNameInput" type="text" placeholder="e.g. Team Progress Tracker" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-300 mb-1">Live URL Slug</label>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Shareable Link Slug</label>
             <div class="flex items-center bg-gray-900 border border-gray-700 rounded-lg px-2 text-xs">
               <span class="text-gray-500 font-mono">/live/</span>
               <input id="appSlugInput" type="text" placeholder="tracker" class="w-full bg-transparent py-2 text-xs text-emerald-400 font-mono focus:outline-none">
@@ -627,10 +643,10 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-gray-300 mb-1">Runtime</label>
-            <select id="appRuntimeSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
-              <option value="python">Python 3 (FastAPI + SQLite app.db)</option>
-              <option value="static">Static Web (HTML / CSS / JS)</option>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Who Can Open This Link?</label>
+            <select id="appPublicSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+              <option value="true">Anyone with the link (App has its own login)</option>
+              <option value="false">Only Workspace Members (Extra privacy lock)</option>
             </select>
           </div>
           <div>
@@ -639,13 +655,19 @@
           </div>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="text-xs font-semibold text-gray-300">Source Code (main.py / index.html)</label>
-            <span class="text-[10px] text-emerald-400 font-mono">✓ Permanent app.db (SQLite) automatically injected</span>
+        <details class="rounded-xl bg-gray-950/60 border border-gray-800 p-3">
+          <summary class="text-xs font-semibold text-gray-300 cursor-pointer flex items-center justify-between">
+            <span><i class="fa-solid fa-code text-indigo-400 mr-1.5"></i> View / Edit Generated Source Code (Optional for Coders)</span>
+            <span class="text-[10px] text-emerald-400 font-mono">✓ app.db SQLite ready</span>
+          </summary>
+          <div class="mt-3 space-y-2">
+            <select id="appRuntimeSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white">
+              <option value="python">Python 3 (FastAPI + SQLite app.db)</option>
+              <option value="static">Static Web (HTML / CSS / JS)</option>
+            </select>
+            <textarea id="appCodeInput" rows="9" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-cyan-300 font-mono focus:outline-none focus:border-indigo-500" spellcheck="false"></textarea>
           </div>
-          <textarea id="appCodeInput" rows="10" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-cyan-300 font-mono focus:outline-none focus:border-indigo-500" spellcheck="false"></textarea>
-        </div>
+        </details>
       </div>
 
       <div class="flex justify-end gap-2 pt-3 border-t border-gray-800">
@@ -750,308 +772,28 @@
     let currentWorkspaces = [];
     let currentTeamId = null;
     let activeLogAppId = null;
+    let TEMPLATES = {};
 
-    const TEMPLATES = {
-      teampulse: {
-        name: "TeamPulse: Progress & Distribution Tracker",
-        slug: "teampulse",
-        runtime: "python",
-        desc: "Full manager dashboard: real roster management, task assignments, progress tracking, and persistent SQLite storage.",
-        code: `import hashlib
-import json
-import os
-import sqlite3
-import secrets
-from datetime import datetime
-from fastapi import FastAPI, HTTPException, Header, Depends
-from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
-from typing import Optional
-
-app = FastAPI(title="TeamPulse — Production Team Tracker")
-
-DB_FILE = "app.db"
-conn = sqlite3.connect(DB_FILE, check_same_thread=False)
-cursor = conn.cursor()
-
-# Clean Slate standard: real tables, zero dummy data
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    email TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'member',
-    created_at TEXT
-)
-""")
-
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    created_at TEXT,
-    FOREIGN KEY(user_id) REFERENCES users(id)
-)
-""")
-
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS tasks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    description TEXT DEFAULT '',
-    assignee_id INTEGER,
-    priority TEXT DEFAULT 'Medium',
-    status TEXT DEFAULT 'To Do',
-    due_date TEXT DEFAULT '',
-    created_by INTEGER,
-    created_at TEXT,
-    FOREIGN KEY(assignee_id) REFERENCES users(id),
-    FOREIGN KEY(created_by) REFERENCES users(id)
-)
-""")
-conn.commit()
-
-def hash_pw(password: str) -> str:
-    return hashlib.sha256(("teampulse_salt_" + password).encode("utf-8")).hexdigest()
-
-class SetupRequest(BaseModel):
-    name: str
-    email: str
-    password: str
-
-class LoginRequest(BaseModel):
-    email: str
-    password: str
-
-class MemberRequest(BaseModel):
-    name: str
-    email: str
-    role: str = "member"
-
-class TaskRequest(BaseModel):
-    title: str
-    description: Optional[str] = ""
-    assignee_id: Optional[int] = None
-    priority: str = "Medium"
-    status: str = "To Do"
-    due_date: Optional[str] = ""
-
-def get_current_user(authorization: Optional[str] = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(401, "Authentication required")
-    token = authorization.split("Bearer ")[1].strip()
-    c = conn.cursor()
-    c.execute("SELECT u.id, u.name, u.email, u.role FROM users u JOIN sessions s ON u.id = s.user_id WHERE s.token = ?", (token,))
-    row = c.fetchone()
-    if not row:
-        raise HTTPException(401, "Invalid session")
-    return {"id": row[0], "name": row[1], "email": row[2], "role": row[3]}
-
-@app.get("/api/status")
-def status():
-    c = conn.cursor()
-    c.execute("SELECT COUNT(*) FROM users")
-    user_count = c.fetchone()[0]
-    return {"initialized": user_count > 0, "cloud": "TeamDeploy Global Cloud"}
-
-@app.post("/api/setup")
-def setup_manager(req: SetupRequest):
-    c = conn.cursor()
-    c.execute("SELECT COUNT(*) FROM users")
-    if c.fetchone()[0] > 0:
-        raise HTTPException(400, "App already initialized. Please sign in.")
-    now = datetime.now().isoformat()
-    c.execute("INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, ?, 'manager', ?)",
-              (req.name.strip(), req.email.strip().lower(), hash_pw(req.password), now))
-    manager_id = c.lastrowid
-    token = secrets.token_hex(24)
-    c.execute("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, manager_id, now))
-    conn.commit()
-    return {"token": token, "user": {"id": manager_id, "name": req.name, "email": req.email, "role": "manager"}}
-
-@app.post("/api/login")
-def login(req: LoginRequest):
-    c = conn.cursor()
-    c.execute("SELECT id, name, email, role, password_hash FROM users WHERE email = ?", (req.email.strip().lower(),))
-    row = c.fetchone()
-    if not row or row[4] != hash_pw(req.password):
-        raise HTTPException(401, "Invalid email or password")
-    token = secrets.token_hex(24)
-    now = datetime.now().isoformat()
-    c.execute("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, row[0], now))
-    conn.commit()
-    return {"token": token, "user": {"id": row[0], "name": row[1], "email": row[2], "role": row[3]}}
-
-@app.get("/api/dashboard")
-def dashboard(user: dict = Depends(get_current_user)):
-    c = conn.cursor()
-    c.execute("SELECT id, name, email, role FROM users")
-    members = [{"id": r[0], "name": r[1], "email": r[2], "role": r[3]} for r in c.fetchall()]
-    c.execute("""
-        SELECT t.id, t.title, t.description, t.assignee_id, u.name, t.priority, t.status, t.due_date, t.created_at
-        FROM tasks t LEFT JOIN users u ON t.assignee_id = u.id ORDER BY t.id DESC
-    """)
-    tasks = [{
-        "id": r[0], "title": r[1], "description": r[2], "assignee_id": r[3],
-        "assignee_name": r[4] or "Unassigned", "priority": r[5], "status": r[6],
-        "due_date": r[7], "created_at": r[8]
-    } for r in c.fetchall()]
-    total = len(tasks)
-    done = sum(1 for t in tasks if t["status"] == "Done")
-    in_prog = sum(1 for t in tasks if t["status"] == "In Progress")
-    todo = sum(1 for t in tasks if t["status"] == "To Do")
-    pct = round((done / total * 100) if total > 0 else 0)
-    return {"current_user": user, "members": members, "tasks": tasks, "metrics": {"total": total, "done": done, "in_progress": in_prog, "todo": todo, "completion_pct": pct}}
-
-@app.post("/api/members")
-def add_member(req: MemberRequest, user: dict = Depends(get_current_user)):
-    now = datetime.now().isoformat()
-    c = conn.cursor()
-    try:
-        c.execute("INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, '', ?, ?)",
-                  (req.name.strip(), req.email.strip().lower(), req.role, now))
-        conn.commit()
-    except sqlite3.IntegrityError:
-        raise HTTPException(400, "A member with this email already exists.")
-    return {"success": True, "id": c.lastrowid}
-
-@app.post("/api/tasks")
-def create_task(req: TaskRequest, user: dict = Depends(get_current_user)):
-    now = datetime.now().isoformat()
-    c = conn.cursor()
-    c.execute("INSERT INTO tasks (title, description, assignee_id, priority, status, due_date, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-              (req.title.strip(), req.description, req.assignee_id, req.priority, req.status, req.due_date, user["id"], now))
-    conn.commit()
-    return {"success": True, "id": c.lastrowid}
-
-@app.patch("/api/tasks/{task_id}/status")
-def update_status(task_id: int, status: str, user: dict = Depends(get_current_user)):
-    c = conn.cursor()
-    c.execute("UPDATE tasks SET status = ? WHERE id = ?", (status, task_id))
-    conn.commit()
-    return {"success": True}
-
-@app.get("/", response_class=HTMLResponse)
-def index_page():
-    return """<!DOCTYPE html>
-<html>
-<head>
-    <title>TeamPulse — Team Tracker</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>body { background: #0b0f19; color: #f3f4f6; font-family: sans-serif; }</style>
-</head>
-<body class="p-8 max-w-5xl mx-auto space-y-6">
-    <div class="flex items-center justify-between pb-4 border-b border-gray-800">
-        <div>
-            <h1 class="text-2xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-bolt text-indigo-400"></i> TeamPulse</h1>
-            <p class="text-xs text-gray-400">Live Team Progress & Workload Distribution</p>
-        </div>
-        <div class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full font-mono">
-            SQLite app.db Active
-        </div>
-    </div>
-    <div id="content" class="bg-gray-900/60 p-6 rounded-2xl border border-gray-800 text-sm">
-        <p>Connecting to database...</p>
-    </div>
-    <script>
-        async function load() {
-            const res = await fetch('./api/status');
-            const data = await res.json();
-            const el = document.getElementById('content');
-            if (!data.initialized) {
-                el.innerHTML = `
-                    <div class="space-y-4 max-w-md mx-auto text-center py-6">
-                        <div class="w-12 h-12 bg-indigo-600/20 text-indigo-400 rounded-full flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-user-shield"></i></div>
-                        <h2 class="text-lg font-bold text-white">Manager Setup Required</h2>
-                        <p class="text-xs text-gray-400">Following the Clean Slate standard, this software contains zero dummy data. Enter your manager credentials to start your team tracker.</p>
-                        <input id="sName" placeholder="Full Name" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white">
-                        <input id="sEmail" placeholder="Work Email" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white">
-                        <input id="sPass" type="password" placeholder="Password" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2.5 text-xs text-white">
-                        <button onclick="doSetup()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-lg text-xs font-semibold">Initialize TeamPulse</button>
-                    </div>
-                `;
-            } else {
-                el.innerHTML = '<div class="text-center py-8"><p class="text-emerald-400 font-semibold mb-2">✓ TeamPulse Initialized & Ready</p><p class="text-xs text-gray-400">Database connection verified. Use API or open console to manage tasks.</p></div>';
-            }
-        }
-        async function doSetup() {
-            const name = document.getElementById('sName').value;
-            const email = document.getElementById('sEmail').value;
-            const password = document.getElementById('sPass').value;
-            const res = await fetch('./api/setup', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({name, email, password})
-            });
-            if (res.ok) { alert('Manager initialized successfully!'); load(); }
-            else { alert('Setup failed'); }
-        }
-        load();
-    </script>
-</body>
-</html>"""
-`
-      },
-      feedback: {
-        name: "Customer Feedback API & Portal",
-        slug: "feedback-api",
-        runtime: "python",
-        desc: "Lightweight CRUD API storing customer feedback and ratings in built-in SQLite.",
-        code: `from fastapi import FastAPI
-import sqlite3
-
-app = FastAPI(title="Feedback API")
-conn = sqlite3.connect("app.db", check_same_thread=False)
-conn.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, comment TEXT, rating INTEGER DEFAULT 5)")
-conn.commit()
-
-@app.get("/")
-def home():
-    return {"message": "Feedback Micro-API is live!", "cloud": "TeamDeploy Global Cloud"}
-
-@app.get("/items")
-def get_items():
-    cur = conn.cursor()
-    cur.execute("SELECT id, user, comment, rating FROM feedback")
-    return [{"id": r[0], "user": r[1], "comment": r[2], "rating": r[3]} for r in cur.fetchall()]
-
-@app.post("/items")
-def add_item(user: str, comment: str, rating: int = 5):
-    cur = conn.cursor()
-    cur.execute("INSERT INTO feedback (user, comment, rating) VALUES (?, ?, ?)", (user, comment, rating))
-    conn.commit()
-    return {"status": "saved", "user": user, "comment": comment}
-`
-      },
-      dashboard: {
-        name: "Live Metrics & KPI View",
-        slug: "metrics-view",
-        runtime: "static",
-        desc: "Static HTML5 web dashboard for real-time team status.",
-        code: `<!DOCTYPE html>
-<html>
-<head>
-  <title>Metrics View</title>
-  <style>
-    body { font-family: sans-serif; background: #0f172a; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-    .card { background: #1e293b; padding: 2.5rem; border-radius: 16px; border: 1px solid #334155; text-align: center; }
-    h1 { margin-top: 0; color: #38bdf8; font-size: 1.5rem; }
-    .metric { font-size: 3.5rem; font-weight: bold; color: #4ade80; margin: 1rem 0; }
-    p { color: #94a3b8; font-size: 0.875rem; margin: 0; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>Team Milestone Progress</h1>
-    <div class="metric">100%</div>
-    <p>Operating inside TeamDeploy Micro-Cloud</p>
-  </div>
-</body>
-</html>`
+    async function loadTemplates() {
+      try {
+        const list = await fetchApi('/api/v1/templates');
+        TEMPLATES = {};
+        const btnBox = document.getElementById('templateButtons');
+        btnBox.innerHTML = '';
+        list.forEach(t => {
+          TEMPLATES[t.key] = t;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => loadTemplate(t.key);
+          btn.className = 'text-left p-2 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs transition';
+          btn.innerHTML = `<div class="font-bold text-white truncate">${t.name.split(':')[0]}</div><div class="text-[10px] text-gray-400 truncate">${t.slug}</div>`;
+          btnBox.appendChild(btn);
+        });
+        if (TEMPLATES.teampulse) loadTemplate('teampulse');
+      } catch (e) {
+        console.error('Failed to load templates:', e);
       }
-    };
+    }
 
     // Helper: Standard Fetch
     async function fetchApi(url, options = {}) {
@@ -1066,6 +808,7 @@ def add_item(user: str, comment: str, rating: int = 5):
         const err = await res.json().catch(() => ({ detail: res.statusText }));
         throw new Error(err.detail || 'Request failed');
       }
+      if (res.status === 204) return null;
       return await res.json();
     }
 
@@ -1386,7 +1129,7 @@ def add_item(user: str, comment: str, rating: int = 5):
       document.getElementById('appNameInput').value = t.name;
       document.getElementById('appSlugInput').value = t.slug;
       document.getElementById('appRuntimeSelect').value = t.runtime;
-      document.getElementById('appDescInput').value = t.desc;
+      document.getElementById('appDescInput').value = t.description || '';
       document.getElementById('appCodeInput').value = t.code;
     }
 
@@ -1399,15 +1142,77 @@ def add_item(user: str, comment: str, rating: int = 5):
       openModal('newAppModal');
     }
 
+    async function buildFromDashboardPrompt() {
+      const prompt = document.getElementById('quickPromptInput').value.trim();
+      if (!prompt || prompt.length < 3) {
+        alert('Describe the tool you want in a few words first.');
+        return;
+      }
+      const btn = document.getElementById('quickBuildBtn');
+      const prev = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Building...';
+      try {
+        const generated = await fetchApi('/api/v1/apps/generate', {
+          method: 'POST',
+          body: JSON.stringify({ prompt })
+        });
+        const created = await fetchApi('/api/v1/apps', {
+          method: 'POST',
+          body: JSON.stringify({
+            team_id: currentTeamId,
+            name: generated.name,
+            slug: generated.slug,
+            runtime: generated.runtime,
+            description: generated.description,
+            code: generated.code,
+            is_public: true
+          })
+        });
+        document.getElementById('quickPromptInput').value = '';
+        await loadApps();
+        if (created && created.live_url) {
+          window.open(created.live_url, '_blank');
+        }
+      } catch (err) {
+        alert('Could not build app: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prev;
+      }
+    }
+
+    async function generateInModal() {
+      const prompt = document.getElementById('modalPromptInput').value.trim();
+      if (!prompt || prompt.length < 3) {
+        alert('Enter a description of what your team needs.');
+        return;
+      }
+      try {
+        const gen = await fetchApi('/api/v1/apps/generate', {
+          method: 'POST',
+          body: JSON.stringify({ prompt })
+        });
+        document.getElementById('appNameInput').value = gen.name;
+        document.getElementById('appSlugInput').value = gen.slug;
+        document.getElementById('appRuntimeSelect').value = gen.runtime;
+        document.getElementById('appDescInput').value = gen.description;
+        document.getElementById('appCodeInput').value = gen.code;
+      } catch (err) {
+        alert('Generation error: ' + err.message);
+      }
+    }
+
     async function deployNewApp() {
       const name = document.getElementById('appNameInput').value.trim();
       const slug = document.getElementById('appSlugInput').value.trim() || null;
       const runtime = document.getElementById('appRuntimeSelect').value;
       const description = document.getElementById('appDescInput').value.trim();
       const code = document.getElementById('appCodeInput').value;
+      const is_public = document.getElementById('appPublicSelect').value === 'true';
 
       if (!name || !code) {
-        alert('Please provide an app name and code.');
+        alert('Please provide an app name and generate or choose a template.');
         return;
       }
 
@@ -1421,7 +1226,7 @@ def add_item(user: str, comment: str, rating: int = 5):
             runtime,
             description,
             code,
-            is_public: true
+            is_public
           })
         });
         closeModal('newAppModal');
@@ -1481,7 +1286,7 @@ def add_item(user: str, comment: str, rating: int = 5):
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
     // Init
-    loadTemplate('teampulse');
+    loadTemplates();
     checkSession();
     setInterval(() => {
       if (currentUser) loadApps();

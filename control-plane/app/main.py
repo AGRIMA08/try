@@ -35,6 +35,7 @@ from app.db import (
     init_db,
     SessionLocal,
 )
+from app.generator import generate_small_app, get_builtin_templates
 from app.manifests import render_manifests
 from app.schemas import (
     AppLogsResponse,
@@ -43,6 +44,8 @@ from app.schemas import (
     BuildResponse,
     DeploymentCreate,
     DeploymentResponse,
+    GenerateAppRequest,
+    GeneratedAppResponse,
     InviteMemberRequest,
     LoginRequest,
     ManifestPreviewRequest,
@@ -57,6 +60,7 @@ from app.schemas import (
     TeamCreate,
     TeamMemberResponse,
     TeamResponse,
+    TemplateInfo,
     UserResponse,
     WebhookDeliveryResponse,
 )
@@ -110,6 +114,52 @@ def get_current_user(
     if not user:
         raise HTTPException(401, "Authentication required. Please sign in or create an account.")
     return user
+
+
+def require_workspace_member(
+    db: Session,
+    team_id: UUID,
+    user: User,
+    write: bool = False
+) -> Membership:
+    """Verify the user belongs to the target workspace (and has write access if requested)."""
+    membership = db.query(Membership).filter(
+        Membership.team_id == team_id,
+        Membership.user_id == user.id
+    ).first()
+    if not membership:
+        raise HTTPException(403, "Access denied to this workspace")
+    if write and membership.role == Role.viewer:
+        raise HTTPException(403, "Viewer role cannot modify workspace resources")
+    return membership
+
+
+def require_app_access(
+    db: Session,
+    app_id: UUID,
+    user: User,
+    write: bool = False
+) -> SmallApp:
+    """Fetch a SmallApp and verify caller membership in its owning workspace."""
+    app_obj = db.get(SmallApp, app_id)
+    if not app_obj:
+        raise HTTPException(404, "Small software not found")
+    require_workspace_member(db, app_obj.team_id, user, write=write)
+    return app_obj
+
+
+def require_project_access(
+    db: Session,
+    project_id: UUID,
+    user: User,
+    write: bool = False
+) -> Project:
+    """Fetch a Project and verify caller membership in its owning workspace."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(404, "Project not found")
+    require_workspace_member(db, project.team_id, user, write=write)
+    return project
 
 
 def make_slug(name: str) -> str:
@@ -534,17 +584,30 @@ def add_team_member(
 
 # Projects
 @app.get("/api/v1/projects", response_model=List[ProjectResponse])
-def list_projects(team_id: Optional[UUID] = Query(None), db: Session = Depends(get_db)):
+def list_projects(
+    team_id: Optional[UUID] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     query = db.query(Project)
     if team_id:
+        require_workspace_member(db, team_id, current_user)
         query = query.filter(Project.team_id == team_id)
+    else:
+        user_team_ids = [m.team_id for m in db.query(Membership).filter(Membership.user_id == current_user.id).all()]
+        query = query.filter(Project.team_id.in_(user_team_ids))
     return query.order_by(Project.created_at.desc()).all()
 
 
 @app.post("/api/v1/projects", response_model=ProjectResponse, status_code=201)
-def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
+def create_project(
+    payload: ProjectCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     if not db.get(Team, payload.team_id):
         raise HTTPException(404, "Workspace not found")
+    require_workspace_member(db, payload.team_id, current_user, write=True)
     project = Project(**payload.model_dump())
     db.add(project)
     db.commit()
@@ -553,11 +616,12 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
 
 
 @app.get("/api/v1/projects/{project_id}", response_model=ProjectResponse)
-def get_project(project_id: UUID, db: Session = Depends(get_db)):
-    project = db.get(Project, project_id)
-    if not project:
-        raise HTTPException(404, "Project not found")
-    return project
+def get_project(
+    project_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    return require_project_access(db, project_id, current_user)
 
 
 # Builds
@@ -565,13 +629,19 @@ def get_project(project_id: UUID, db: Session = Depends(get_db)):
 def list_builds(
     team_id: Optional[UUID] = Query(None),
     project_id: Optional[UUID] = Query(None),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     query = db.query(Build)
     if project_id:
+        require_project_access(db, project_id, current_user)
         query = query.filter(Build.project_id == project_id)
     elif team_id:
+        require_workspace_member(db, team_id, current_user)
         query = query.join(Project).filter(Project.team_id == team_id)
+    else:
+        user_team_ids = [m.team_id for m in db.query(Membership).filter(Membership.user_id == current_user.id).all()]
+        query = query.join(Project).filter(Project.team_id.in_(user_team_ids))
     return query.order_by(Build.created_at.desc()).limit(50).all()
 
 
@@ -580,11 +650,10 @@ def trigger_build(
     project_id: UUID,
     payload: BuildCreate,
     background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    project = db.get(Project, project_id)
-    if not project:
-        raise HTTPException(404, "Project not found")
+    project = require_project_access(db, project_id, current_user, write=True)
 
     commit_sha = payload.commit_sha
     if commit_sha == "HEAD":
@@ -613,13 +682,19 @@ def trigger_build(
 def list_deployments(
     team_id: Optional[UUID] = Query(None),
     project_id: Optional[UUID] = Query(None),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     query = db.query(Deployment)
     if project_id:
+        require_project_access(db, project_id, current_user)
         query = query.filter(Deployment.project_id == project_id)
     elif team_id:
+        require_workspace_member(db, team_id, current_user)
         query = query.join(Project).filter(Project.team_id == team_id)
+    else:
+        user_team_ids = [m.team_id for m in db.query(Membership).filter(Membership.user_id == current_user.id).all()]
+        query = query.join(Project).filter(Project.team_id.in_(user_team_ids))
     return query.order_by(Deployment.created_at.desc()).limit(50).all()
 
 
@@ -627,11 +702,10 @@ def list_deployments(
 def trigger_deploy(
     project_id: UUID,
     payload: DeploymentCreate,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    project = db.get(Project, project_id)
-    if not project:
-        raise HTTPException(404, "Project not found")
+    project = require_project_access(db, project_id, current_user, write=True)
 
     # Get latest successful build or the specified build
     build = db.query(Build).filter(Build.project_id == project_id).order_by(Build.created_at.desc()).first()
@@ -660,11 +734,10 @@ def trigger_deploy(
 def get_manifests(
     project_id: UUID,
     payload: ManifestPreviewRequest,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    project = db.get(Project, project_id)
-    if not project:
-        raise HTTPException(404, "Project not found")
+    project = require_project_access(db, project_id, current_user)
 
     latest_build = db.query(Build).filter(
         Build.project_id == project_id,
@@ -762,50 +835,60 @@ def simulate_webhook(
 # YC RFS: "A Cloud for Small Software" — API & Live Process Engine
 # ============================================================================
 
+@app.get("/api/v1/templates", response_model=List[TemplateInfo])
+def list_templates():
+    """Return curated clean-slate starter templates."""
+    return get_builtin_templates()
+
+
+@app.post("/api/v1/apps/generate", response_model=GeneratedAppResponse)
+def generate_app_endpoint(
+    payload: GenerateAppRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """Turn a plain-English description into a clean-slate FastAPI + SQLite app."""
+    return generate_small_app(payload.prompt, payload.app_name)
+
+
+def _format_app_response(app_obj: SmallApp, db: Session) -> SmallAppResponse:
+    is_up = runner.is_running(app_obj.id)
+    current_status = "running" if is_up else "stopped"
+    if app_obj.status != current_status and app_obj.status != "error":
+        app_obj.status = current_status
+        db.commit()
+    return SmallAppResponse(
+        id=app_obj.id,
+        team_id=app_obj.team_id,
+        name=app_obj.name,
+        slug=app_obj.slug,
+        description=app_obj.description,
+        runtime=app_obj.runtime,
+        entrypoint=app_obj.entrypoint,
+        code=app_obj.code,
+        port=runner.get_port(app_obj.id) or app_obj.port,
+        status=current_status if app_obj.status != "error" else "error",
+        is_public=app_obj.is_public,
+        live_url=f"/live/{app_obj.slug}/",
+        created_at=app_obj.created_at
+    )
+
+
 @app.get("/api/v1/apps", response_model=List[SmallAppResponse])
 def list_small_apps(
     team_id: Optional[UUID] = Query(None),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     query = db.query(SmallApp)
     if team_id:
+        require_workspace_member(db, team_id, current_user)
         query = query.filter(SmallApp.team_id == team_id)
-    elif current_user:
+    else:
         user_team_ids = [m.team_id for m in db.query(Membership).filter(Membership.user_id == current_user.id).all()]
         query = query.filter(SmallApp.team_id.in_(user_team_ids))
-    else:
-        return []
 
     apps = query.order_by(SmallApp.created_at.desc()).all()
-
-    results = []
-    for a in apps:
-        is_up = runner.is_running(a.id)
-        current_status = "running" if is_up else "stopped"
-        if a.status != current_status:
-            a.status = current_status
-            db.commit()
-
-        live_url = f"/live/{a.slug}/"
-        results.append(
-            SmallAppResponse(
-                id=a.id,
-                team_id=a.team_id,
-                name=a.name,
-                slug=a.slug,
-                description=a.description,
-                runtime=a.runtime,
-                entrypoint=a.entrypoint,
-                code=a.code,
-                port=runner.get_port(a.id) or a.port,
-                status=current_status,
-                is_public=a.is_public,
-                live_url=live_url,
-                created_at=a.created_at
-            )
-        )
-    return results
+    return [_format_app_response(a, db) for a in apps]
 
 
 @app.post("/api/v1/apps", response_model=SmallAppResponse, status_code=201)
@@ -818,14 +901,14 @@ def create_small_app(
     if not team:
         raise HTTPException(404, "Workspace not found")
 
-    membership = db.query(Membership).filter(
-        Membership.team_id == team.id,
-        Membership.user_id == current_user.id
-    ).first()
-    if not membership:
-        raise HTTPException(403, "You do not have permission to deploy in this workspace")
+    require_workspace_member(db, team.id, current_user, write=True)
 
-    raw_slug = payload.slug or make_slug(payload.name)
+    if not settings().allow_arbitrary_code:
+        allowed_codes = {t["code"] for t in get_builtin_templates()}
+        if payload.code not in allowed_codes:
+            raise HTTPException(403, "Custom arbitrary code execution is disabled in this environment.")
+
+    raw_slug = make_slug(payload.slug or payload.name)
     slug = raw_slug
     counter = 1
     while db.query(SmallApp).filter(SmallApp.slug == slug).first():
@@ -845,7 +928,7 @@ def create_small_app(
             env_vars=payload.env_vars
         )
         status = "running"
-    except Exception as e:
+    except Exception:
         port = None
         status = "error"
 
@@ -866,52 +949,26 @@ def create_small_app(
     db.add(small_app)
     db.commit()
     db.refresh(small_app)
-
-    return SmallAppResponse(
-        id=small_app.id,
-        team_id=small_app.team_id,
-        name=small_app.name,
-        slug=small_app.slug,
-        description=small_app.description,
-        runtime=small_app.runtime,
-        entrypoint=small_app.entrypoint,
-        code=small_app.code,
-        port=port,
-        status=status,
-        is_public=small_app.is_public,
-        live_url=f"/live/{small_app.slug}/",
-        created_at=small_app.created_at
-    )
+    return _format_app_response(small_app, db)
 
 
 @app.get("/api/v1/apps/{app_id}", response_model=SmallAppResponse)
-def get_small_app(app_id: UUID, db: Session = Depends(get_db)):
-    app_obj = db.get(SmallApp, app_id)
-    if not app_obj:
-        raise HTTPException(404, "Small software not found")
-    is_up = runner.is_running(app_obj.id)
-    return SmallAppResponse(
-        id=app_obj.id,
-        team_id=app_obj.team_id,
-        name=app_obj.name,
-        slug=app_obj.slug,
-        description=app_obj.description,
-        runtime=app_obj.runtime,
-        entrypoint=app_obj.entrypoint,
-        code=app_obj.code,
-        port=runner.get_port(app_obj.id) or app_obj.port,
-        status="running" if is_up else "stopped",
-        is_public=app_obj.is_public,
-        live_url=f"/live/{app_obj.slug}/",
-        created_at=app_obj.created_at
-    )
+def get_small_app(
+    app_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    app_obj = require_app_access(db, app_id, current_user)
+    return _format_app_response(app_obj, db)
 
 
 @app.post("/api/v1/apps/{app_id}/start", response_model=SmallAppResponse)
-def start_small_app(app_id: UUID, db: Session = Depends(get_db)):
-    app_obj = db.get(SmallApp, app_id)
-    if not app_obj:
-        raise HTTPException(404, "Small software not found")
+def start_small_app(
+    app_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    app_obj = require_app_access(db, app_id, current_user, write=True)
 
     try:
         port = runner.deploy_and_start(
@@ -928,40 +985,50 @@ def start_small_app(app_id: UUID, db: Session = Depends(get_db)):
     except Exception as e:
         raise HTTPException(500, f"Failed to start app: {e}")
 
-    return get_small_app(app_id, db)
+    return _format_app_response(app_obj, db)
 
 
 @app.post("/api/v1/apps/{app_id}/stop", response_model=SmallAppResponse)
-def stop_small_app(app_id: UUID, db: Session = Depends(get_db)):
-    app_obj = db.get(SmallApp, app_id)
-    if not app_obj:
-        raise HTTPException(404, "Small software not found")
-
+def stop_small_app(
+    app_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    app_obj = require_app_access(db, app_id, current_user, write=True)
     runner.stop_app(app_id)
     app_obj.status = "stopped"
     db.commit()
-    return get_small_app(app_id, db)
+    return _format_app_response(app_obj, db)
 
 
 @app.post("/api/v1/apps/{app_id}/restart", response_model=SmallAppResponse)
-def restart_small_app(app_id: UUID, db: Session = Depends(get_db)):
-    stop_small_app(app_id, db)
-    return start_small_app(app_id, db)
+def restart_small_app(
+    app_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    stop_small_app(app_id, current_user, db)
+    return start_small_app(app_id, current_user, db)
 
 
 @app.get("/api/v1/apps/{app_id}/logs", response_model=AppLogsResponse)
-def get_app_logs(app_id: UUID, db: Session = Depends(get_db)):
-    if not db.get(SmallApp, app_id):
-        raise HTTPException(404, "Small software not found")
+def get_app_logs(
+    app_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    require_app_access(db, app_id, current_user)
     logs = runner.get_logs(app_id)
     return AppLogsResponse(app_id=app_id, logs=logs)
 
 
 @app.delete("/api/v1/apps/{app_id}", status_code=204)
-def delete_small_app(app_id: UUID, db: Session = Depends(get_db)):
-    app_obj = db.get(SmallApp, app_id)
-    if not app_obj:
-        raise HTTPException(404, "Small software not found")
+def delete_small_app(
+    app_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    app_obj = require_app_access(db, app_id, current_user, write=True)
     runner.stop_app(app_id)
     db.delete(app_obj)
     db.commit()
@@ -979,6 +1046,23 @@ async def live_app_proxy(app_slug: str, request: Request, path: str = ""):
         small_app = db.query(SmallApp).filter(SmallApp.slug == app_slug).first()
         if not small_app:
             raise HTTPException(404, f"Small software '{app_slug}' not found.")
+
+        if not small_app.is_public:
+            token = None
+            auth_hdr = request.headers.get("authorization")
+            if auth_hdr and auth_hdr.startswith("Bearer "):
+                token = auth_hdr.split("Bearer ", 1)[1].strip()
+            if not token:
+                token = request.cookies.get("session_token")
+            sess = db.query(UserSession).filter(UserSession.token == token).first() if token else None
+            if not sess:
+                raise HTTPException(401, "Sign in to access this private team app.")
+            membership = db.query(Membership).filter(
+                Membership.team_id == small_app.team_id,
+                Membership.user_id == sess.user_id
+            ).first()
+            if not membership:
+                raise HTTPException(403, "You do not have access to this private team app.")
 
         # Auto-wake scale-to-zero app
         if not runner.is_running(small_app.id):

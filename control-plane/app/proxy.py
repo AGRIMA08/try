@@ -3,6 +3,9 @@ import urllib.request
 from fastapi import HTTPException, Request, Response
 
 
+_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 async def proxy_app_request(target_port: int, path: str, request: Request) -> Response:
     query = request.url.query
     dest_path = f"/{path}" if not path.startswith("/") else path
@@ -11,9 +14,10 @@ async def proxy_app_request(target_port: int, path: str, request: Request) -> Re
         url += f"?{query}"
 
     body = await request.body()
-    headers = dict(request.headers)
-    headers.pop("host", None)
-    headers.pop("content-length", None)
+    headers = {
+        k: v for k, v in request.headers.items()
+        if k.lower() not in {"host", "content-length", "connection"}
+    }
 
     req = urllib.request.Request(
         url,
@@ -23,7 +27,7 @@ async def proxy_app_request(target_port: int, path: str, request: Request) -> Re
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with _DIRECT_OPENER.open(req, timeout=10) as resp:
             content = resp.read()
             content_type = resp.headers.get("content-type") or resp.headers.get("Content-Type") or "text/html; charset=utf-8"
             return Response(content=content, status_code=resp.status, media_type=content_type)

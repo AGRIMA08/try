@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: teamdeploy-cloud
+    runtime: docker
+    rootDir: control-plane
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    plan: starter
+    disk:
+      name: teamdeploy-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: ENABLE_MOCK_WORKER
+        value: "true"
+      - key: ALLOW_ARBITRARY_CODE
+        value: "true"
+      - key: APP_SECRET_KEY
+        generateValue: true

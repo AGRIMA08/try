@@ -107,7 +107,7 @@ class SmallApp(IdMixin, Base):
     env_vars: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
-engine = create_engine(settings().database_url, pool_pre_ping=True)
+engine = create_engine(settings().resolved_database_url(), pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 
