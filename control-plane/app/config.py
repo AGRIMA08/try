@@ -13,10 +13,15 @@ class Settings(BaseSettings):
     registry_host: str = "registry.local:5000"
     kubernetes_namespace: str = "teamdeploy"
     enable_mock_worker: bool = True
-    allow_arbitrary_code: bool = True
-    openai_api_key: str = ""
+    allow_raw_code: bool = False
+    signup_open: bool = False
+    admin_emails: str = ""
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
 
     def resolved_database_url(self) -> str:
         """Return configured DATABASE_URL or place SQLite inside DATA_DIR when mounted."""

@@ -13,9 +13,19 @@ services:
     envVars:
       - key: DATA_DIR
         value: /data
+      - key: STORAGE_DIR
+        value: /data/apps_storage
       - key: ENABLE_MOCK_WORKER
         value: "true"
-      - key: ALLOW_ARBITRARY_CODE
-        value: "true"
+      - key: ALLOW_RAW_CODE
+        value: "false"
+      - key: SIGNUP_OPEN
+        value: "false"
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
       - key: APP_SECRET_KEY
         generateValue: true

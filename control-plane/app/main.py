@@ -70,6 +70,22 @@ from app.proxy import proxy_app_request
 STATIC_DIR = Path(__file__).parent / "static"
 
 
+from collections import defaultdict
+import time
+
+_RATE_LIMIT_BUCKETS: dict[str, list[float]] = defaultdict(list)
+_GENERATED_CODE_HASHES: set[str] = set()
+
+
+def check_rate_limit(key: str, max_requests: int = 10, window_seconds: int = 60) -> None:
+    now = time.time()
+    bucket = [t for t in _RATE_LIMIT_BUCKETS[key] if now - t < window_seconds]
+    if len(bucket) >= max_requests:
+        raise HTTPException(429, "Too many requests. Please wait a moment and try again.")
+    bucket.append(now)
+    _RATE_LIMIT_BUCKETS[key] = bucket
+
+
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
     key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
@@ -261,8 +277,13 @@ def health():
 # ============================================================================
 
 @app.post("/api/v1/auth/signup", response_model=AuthResponse, status_code=201)
-def signup(payload: SignUpRequest, response: Response, db: Session = Depends(get_db)):
+def signup(payload: SignUpRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"signup:{client_ip}", max_requests=10, window_seconds=60)
+
     email = payload.email.strip().lower()
+    if not settings().signup_open and email not in settings().admin_email_set():
+        raise HTTPException(403, "Sign-ups are currently invite-only.")
     existing_user = db.query(User).filter(User.email == email).first()
     if existing_user:
         raise HTTPException(400, "An account with this email already exists.")
@@ -811,13 +832,14 @@ async def github_webhook(
 def simulate_webhook(
     payload: dict,
     background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     project_id = payload.get("project_id")
     commit_sha = payload.get("commit_sha") or uuid.uuid4().hex[:7]
-    project = db.get(Project, UUID(project_id)) if project_id else db.query(Project).first()
-    if not project:
-        raise HTTPException(404, "Project not found")
+    if not project_id:
+        raise HTTPException(400, "project_id is required")
+    project = require_project_access(db, UUID(project_id), current_user, write=True)
 
     build = Build(project_id=project.id, commit_sha=commit_sha, status="queued")
     db.add(build)
@@ -844,10 +866,15 @@ def list_templates():
 @app.post("/api/v1/apps/generate", response_model=GeneratedAppResponse)
 def generate_app_endpoint(
     payload: GenerateAppRequest,
+    request: Request,
     current_user: User = Depends(get_current_user)
 ):
     """Turn a plain-English description into a clean-slate FastAPI + SQLite app."""
-    return generate_small_app(payload.prompt, payload.app_name)
+    check_rate_limit(f"generate:{current_user.id}", max_requests=15, window_seconds=60)
+    result = generate_small_app(payload.prompt, payload.app_name)
+    code_hash = hashlib.sha256(result["code"].encode("utf-8")).hexdigest()
+    _GENERATED_CODE_HASHES.add(code_hash)
+    return result
 
 
 def _format_app_response(app_obj: SmallApp, db: Session) -> SmallAppResponse:
@@ -903,10 +930,11 @@ def create_small_app(
 
     require_workspace_member(db, team.id, current_user, write=True)
 
-    if not settings().allow_arbitrary_code:
+    if not settings().allow_raw_code and current_user.email.lower() not in settings().admin_email_set():
         allowed_codes = {t["code"] for t in get_builtin_templates()}
-        if payload.code not in allowed_codes:
-            raise HTTPException(403, "Custom arbitrary code execution is disabled in this environment.")
+        code_hash = hashlib.sha256(payload.code.encode("utf-8")).hexdigest()
+        if payload.code not in allowed_codes and code_hash not in _GENERATED_CODE_HASHES:
+            raise HTTPException(403, "Raw code deployment is disabled; use a template or the app generator.")
 
     raw_slug = make_slug(payload.slug or payload.name)
     slug = raw_slug

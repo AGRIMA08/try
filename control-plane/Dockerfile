@@ -4,5 +4,6 @@ COPY pyproject.toml ./
 RUN pip install --no-cache-dir .
 COPY . .
 ENV DATA_DIR=/data
+ENV STORAGE_DIR=/data/apps_storage
 EXPOSE 8000
 CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}

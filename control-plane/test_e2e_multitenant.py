@@ -6,6 +6,8 @@ from pathlib import Path
 # Point DATA_DIR at an isolated temp directory before importing app modules
 _TEMP_DIR = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["DATA_DIR"] = _TEMP_DIR.name
+os.environ["SIGNUP_OPEN"] = "true"
+os.environ["ALLOW_RAW_CODE"] = "false"
 
 # Ensure control-plane is in sys.path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -61,6 +63,31 @@ def test_full_multitenant_flow():
         assert "app.db" in gen["code"]
         compile(gen["code"], "<generated>", "exec")
         print(f"[PASS] Generated app '{gen['name']}' ({gen['generator_mode']})")
+
+        # Unmatched prompt should return 400 clearly when GEMINI_API_KEY is unset
+        bad_gen = client.post(
+            "/api/v1/apps/generate",
+            json={"prompt": "quantum flux capacitor"},
+            headers=headers_alice,
+        )
+        assert bad_gen.status_code == 400, bad_gen.text
+        print("[PASS] Unmatched prompt rejected clearly with 400.")
+
+        # Raw code paste is blocked when ALLOW_RAW_CODE=false for non-admins
+        raw_res = client.post(
+            "/api/v1/apps",
+            json={
+                "team_id": alice_team_id,
+                "name": "Raw Code App",
+                "slug": "raw-code-app",
+                "runtime": "python",
+                "code": "print('raw')",
+                "is_public": True,
+            },
+            headers=headers_alice,
+        )
+        assert raw_res.status_code == 403, raw_res.text
+        print("[PASS] Raw code blocked (403) when ALLOW_RAW_CODE=false.")
 
         print("\n--- 5. Deploying Generated App & Verifying Live Proxy ---")
         app_data = {

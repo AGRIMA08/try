@@ -91,10 +91,16 @@ class SmallAppRunner:
             db_file.touch()
 
         port = self._find_available_port()
-        env = os.environ.copy()
-        env["PORT"] = str(port)
-        env["DATABASE_URL"] = f"sqlite:///{db_file.resolve()}"
-        env["PYTHONUNBUFFERED"] = "1"
+        # Isolated environment: NEVER inherit control-plane secrets (GEMINI_API_KEY, APP_SECRET_KEY, etc.)
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "PORT": str(port),
+            "DATABASE_URL": f"sqlite:///{db_file.resolve()}",
+            "PYTHONUNBUFFERED": "1",
+        }
+        for win_key in ("SYSTEMROOT", "COMSPEC", "TEMP", "TMP"):
+            if win_key in os.environ:
+                env[win_key] = os.environ[win_key]
         if env_vars:
             for k, v in env_vars.items():
                 env[str(k)] = str(v)

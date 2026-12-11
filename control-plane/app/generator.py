@@ -1,9 +1,14 @@
 import ast
 import json
 import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
+from fastapi import HTTPException
 
 from app.config import settings
 
@@ -54,12 +59,14 @@ def _infer_spec_from_prompt(prompt: str, custom_name: Optional[str] = None) -> D
         extra_label = "Quantity / Supplier"
         default_title = "Inventory & Order Tracker"
         subtitle = "Track real stock requests, owners, and delivery status"
-    else:
+    elif any(w in low for w in ["task", "deliverable", "project", "todo", "to-do", "sprint", "team", "work", "tracker"]):
         entity_s, entity_p = "Task", "Tasks"
         statuses = ["To Do", "In Progress", "Done"]
         extra_label = "Category / Notes"
         default_title = "TeamPulse Progress Tracker"
         subtitle = "Assign deliverables, monitor workload, and track real progress"
+    else:
+        return {"matched": False}
 
     title = (custom_name or "").strip()
     if not title:
@@ -71,6 +78,7 @@ def _infer_spec_from_prompt(prompt: str, custom_name: Optional[str] = None) -> D
             title = default_title
 
     return {
+        "matched": True,
         "name": title[:80],
         "slug": _slugify(title),
         "description": prompt.strip()[:280] or subtitle,
@@ -933,60 +941,102 @@ def get_builtin_templates() -> List[Dict[str, str]]:
     return result
 
 
-def _try_llm_generate(prompt: str, name: Optional[str]) -> Optional[Dict[str, str]]:
-    """Optionally call OpenAI if OPENAI_API_KEY is configured; validate Python AST before returning."""
-    api_key = settings().openai_api_key.strip()
+def _validate_python_compiles(code: str) -> bool:
+    """Validate syntax with ast.parse and python -m py_compile."""
+    try:
+        ast.parse(code)
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tmp:
+            tmp.write(code)
+            tmp_path = tmp.name
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "py_compile", tmp_path],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            return proc.returncode == 0
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
+    except Exception:
+        return False
+
+
+def _try_gemini_generate(prompt: str, name: Optional[str]) -> Optional[Dict[str, str]]:
+    """Call Google Gemini API if GEMINI_API_KEY is configured; validate output before returning."""
+    api_key = settings().gemini_api_key.strip()
     if not api_key:
         return None
 
+    model = settings().gemini_model.strip() or "gemini-2.5-flash"
     system_prompt = (
-        "Generate a single-file Python FastAPI + sqlite3 ('app.db') web app with Tailwind CSS inline HTML. "
-        "Strict rules: 1) Zero dummy users or sample tasks. 2) First registered user becomes manager with real password auth. "
-        "3) Manager can register team members. 4) Persist all data in 'app.db'. 5) Use relative URLs for fetch(). "
-        "Output ONLY valid Python code with no markdown fences."
+        "Generate a single-file app for TeamDeploy following the 5 Core Basics:\n"
+        "1. Clean Slate: zero dummy users, zero sample tasks or fake records.\n"
+        "2. Real Credentials & Auth: first registered user becomes manager with password auth.\n"
+        "3. User-Defined Team Roster: manager can register real teammates.\n"
+        "4. Permanent SQLite Persistence: store data in 'app.db' (unless it is a pure stateless static HTML tool like a calculator).\n"
+        "5. Human-Friendly UI: clean Tailwind CSS inline HTML using relative fetch() paths.\n"
+        "Output ONLY valid Python (FastAPI + sqlite3) OR complete HTML (for static tools). No markdown fences."
     )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     try:
         resp = httpx.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}"},
+            url,
             json={
-                "model": "gpt-4o-mini",
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": f"App name: {name or 'Custom Team Tool'}\nRequest: {prompt}"},
-                ],
-                "temperature": 0.2,
+                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "contents": [{"parts": [{"text": f"App name: {name or 'Custom Team Tool'}\nRequest: {prompt}"}]}],
+                "generationConfig": {"temperature": 0.2},
             },
-            timeout=25.0,
+            timeout=30.0,
         )
         if resp.status_code != 200:
             return None
-        code = resp.json()["choices"][0]["message"]["content"].strip()
+        candidates = resp.json().get("candidates") or []
+        if not candidates:
+            return None
+        parts = candidates[0].get("content", {}).get("parts") or []
+        code = "".join(p.get("text", "") for p in parts).strip()
         if code.startswith("```"):
             code = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", code).strip()
-        ast.parse(code)
-        if "FastAPI" not in code or "app.db" not in code:
-            return None
-        spec = _infer_spec_from_prompt(prompt, name)
+
+        is_static = code.lstrip().lower().startswith(("<!doctype html", "<html"))
+        if is_static:
+            runtime = "static"
+        else:
+            if "FastAPI" not in code or not _validate_python_compiles(code):
+                return None
+            runtime = "python"
+
+        title = (name or "").strip() or "Custom Team Tool"
         return {
-            "name": spec["name"],
-            "slug": spec["slug"],
-            "runtime": "python",
-            "description": spec["description"],
+            "name": title[:80],
+            "slug": _slugify(title),
+            "runtime": runtime,
+            "description": prompt.strip()[:280],
             "code": code,
-            "generator_mode": "ai-llm",
+            "generator_mode": f"gemini:{model}",
         }
     except Exception:
         return None
 
 
 def generate_small_app(prompt: str, app_name: Optional[str] = None) -> Dict[str, str]:
-    """Generate a clean-slate production app from plain English (AI if configured, else deterministic compiler)."""
-    llm_result = _try_llm_generate(prompt, app_name)
-    if llm_result:
-        return llm_result
+    """Generate a clean-slate production app from plain English via Gemini or deterministic template matching."""
+    gemini_result = _try_gemini_generate(prompt, app_name)
+    if gemini_result:
+        return gemini_result
 
     spec = _infer_spec_from_prompt(prompt, app_name)
+    if not spec.get("matched"):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Your prompt did not match a built-in team template (leads/CRM, feedback/tickets, "
+                "expenses/approvals, shifts/schedules, onboarding/checklists, inventory/orders, or tasks), "
+                "and GEMINI_API_KEY is not configured for arbitrary custom apps."
+            ),
+        )
+
     code = build_clean_slate_tracker_code(
         title=spec["name"],
         subtitle=spec["subtitle"],
@@ -995,7 +1045,8 @@ def generate_small_app(prompt: str, app_name: Optional[str] = None) -> Dict[str,
         statuses=spec["statuses"],
         extra_label=spec["extra_label"],
     )
-    ast.parse(code)
+    if not _validate_python_compiles(code):
+        raise HTTPException(status_code=500, detail="Generated app failed syntax validation.")
     return {
         "name": spec["name"],
         "slug": spec["slug"],
