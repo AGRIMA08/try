@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import datetime
+from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -29,7 +30,7 @@ class SignUpRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     email: str = Field(..., min_length=3, max_length=320)
     password: str = Field(..., min_length=6, max_length=128)
-    workspace_name: str = Field(..., min_length=2, max_length=120)
+    workspace_name: Optional[str] = Field(None, max_length=120)
 
 
 class LoginRequest(BaseModel):

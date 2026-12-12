@@ -978,10 +978,11 @@ def _try_gemini_generate(prompt: str, name: Optional[str]) -> Optional[Dict[str,
         "5. Human-Friendly UI: clean Tailwind CSS inline HTML using relative fetch() paths.\n"
         "Output ONLY valid Python (FastAPI + sqlite3) OR complete HTML (for static tools). No markdown fences."
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
         resp = httpx.post(
             url,
+            headers={"x-goog-api-key": api_key},
             json={
                 "system_instruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"parts": [{"text": f"App name: {name or 'Custom Team Tool'}\nRequest: {prompt}"}]}],

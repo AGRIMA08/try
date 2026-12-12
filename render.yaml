@@ -16,7 +16,7 @@ services:
       - key: STORAGE_DIR
         value: /data/apps_storage
       - key: ENABLE_MOCK_WORKER
-        value: "true"
+        value: "false"
       - key: ALLOW_RAW_CODE
         value: "false"
       - key: SIGNUP_OPEN

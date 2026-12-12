@@ -282,11 +282,59 @@ def signup(payload: SignUpRequest, request: Request, response: Response, db: Ses
     check_rate_limit(f"signup:{client_ip}", max_requests=10, window_seconds=60)
 
     email = payload.email.strip().lower()
+    existing_user = db.query(User).filter(User.email == email).first()
+
+    # An invited teammate has a User row with an empty password and at least one
+    # membership. Let them "claim" it by choosing a password; no new workspace.
+    if existing_user and not existing_user.password_hash:
+        invited = db.query(Membership).filter(Membership.user_id == existing_user.id).first()
+        if invited:
+            existing_user.password_hash = hash_password(payload.password)
+            if payload.full_name.strip():
+                existing_user.display_name = payload.full_name.strip()
+            token = secrets.token_hex(32)
+            db.add(UserSession(token=token, user_id=existing_user.id))
+            db.commit()
+            db.refresh(existing_user)
+            teams = (
+                db.query(Team)
+                .join(Membership, Membership.team_id == Team.id)
+                .filter(Membership.user_id == existing_user.id)
+                .all()
+            )
+            response.set_cookie(
+                key="session_token",
+                value=token,
+                httponly=True,
+                samesite="lax",
+                max_age=30 * 24 * 3600,
+            )
+            return AuthResponse(
+                token=token,
+                user=UserResponse(
+                    id=existing_user.id,
+                    email=existing_user.email,
+                    display_name=existing_user.display_name,
+                    created_at=existing_user.created_at,
+                ),
+                workspaces=[
+                    TeamResponse(
+                        id=t.id,
+                        name=t.name,
+                        slug=t.slug,
+                        plan=t.plan,
+                        created_at=t.created_at,
+                    )
+                    for t in teams
+                ],
+            )
+
     if not settings().signup_open and email not in settings().admin_email_set():
         raise HTTPException(403, "Sign-ups are currently invite-only.")
-    existing_user = db.query(User).filter(User.email == email).first()
     if existing_user:
         raise HTTPException(400, "An account with this email already exists.")
+
+    workspace_name = (payload.workspace_name or "").strip() or f"{payload.full_name.strip()}'s workspace"
 
     user = User(
         email=email,
@@ -296,7 +344,7 @@ def signup(payload: SignUpRequest, request: Request, response: Response, db: Ses
     db.add(user)
     db.flush()
 
-    raw_slug = make_slug(payload.workspace_name)
+    raw_slug = make_slug(workspace_name)
     slug = raw_slug
     counter = 1
     while db.query(Team).filter(Team.slug == slug).first():
@@ -304,7 +352,7 @@ def signup(payload: SignUpRequest, request: Request, response: Response, db: Ses
         counter += 1
 
     team = Team(
-        name=payload.workspace_name.strip(),
+        name=workspace_name,
         slug=slug,
         plan="free"
     )
