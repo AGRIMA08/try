@@ -31,7 +31,7 @@ TeamDeploy is a multi-tenant **Cloud for Small Software** (YC RFS): non-coders a
 - [x] **Step 2**: Security fixes (`ALLOW_RAW_CODE`, `SIGNUP_OPEN`, `ADMIN_EMAILS`, env var isolation, route audit, rate limiting) (**DONE**)
 - [x] **Step 3**: Switch generator to Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL`, `py_compile` validation, honest unmatched fallback, `.env.example`) (**DONE**)
 - [x] **Step 4**: Production deployment readiness (`render.yaml`, `Dockerfile`, Render click-by-click guide, rate limiting) (**DONE**)
-- [x] **Step 5**: Re-run tests, `.gitignore` & secret grep audit, commit & push to `teamdeploy-beta` (**DONE**)
+- [x] **Step 5**: Re-run tests, `.gitignore` & secret grep audit, commit (`26970e0`) — push to `teamdeploy-beta` failed with `fatal: unable to access 'https://github.com/AGRIMA08/try.git/': schannel: the revocation status is unknown` (**BLOCKED on local network/Schannel**)
 - [x] **Step 6**: Finalize `HANDOFF.md` & summary (**DONE**)
 
 ## 5. Click-by-Click Deployment on Render
